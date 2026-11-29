@@ -1,0 +1,17 @@
+{
+    "manifest_version": 3,
+    "name": "SekaiPop Fill",
+    "version": "1.0.0",
+    "description": "Fill password fields from your vault on the SekaiPop phone.",
+    "permissions": ["nativeMessaging", "activeTab"],
+    "background": { "service_worker": "background.js" },
+    "content_scripts": [
+        { "matches": ["https://*/*", "http://*/*"], "js": ["content.js"], "all_frames": true, "run_at": "document_idle" }
+    ],
+    "commands": {
+        "fill": {
+            "suggested_key": { "default": "Alt+Shift+P" },
+            "description": "Fill this login from the SekaiPop phone"
+        }
+    }
+}

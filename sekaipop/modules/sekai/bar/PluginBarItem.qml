@@ -126,6 +126,7 @@ Item {
         fillColor: mt.chipFill
         // Held down while its popup is open, like a key that stays pressed.
         pressed: area.pressed || root.popupOpen
+        fingerDown: area.pressed
         ringWidth: 6   // the bar's pills all share the Utility pill's ring
 
         readonly property real contentW: slot.item ? slot.item.implicitWidth : failText.implicitWidth

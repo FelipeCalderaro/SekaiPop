@@ -1006,17 +1006,23 @@ PanelWindow {
                                     }
                                 }
 
-                                // The task text. Double-click to edit; the TapHandler only
-                                // listens, so a left-drag starting on the text still moves
-                                // the card.
-                                Text {
+                                // The task text.
+                                // Read-only but selectable: drag across it to highlight, Ctrl+C copies
+                                // (a drag on the text selects, so the card moves from anywhere else;
+                                // double-click selects a word, the pencil edits).
+                                TextEdit {
                                     id: label
                                     x: 40
                                     y: Math.round((row.height - label.implicitHeight) / 2)
                                     width: row.width - 40 - 10
                                     visible: !row.editing
                                     text: row.title
-                                    wrapMode: Text.Wrap
+                                    textFormat: TextEdit.PlainText
+                                    readOnly: true
+                                    selectByMouse: true
+                                    selectionColor: mt.accentCyan
+                                    selectedTextColor: mt.colBorder
+                                    wrapMode: TextEdit.Wrap
                                     color: row.done ? mt.pInkSub : mt.pInk
                                     font.family: mt.fontFamily
                                     font.pixelSize: 14
@@ -1027,10 +1033,7 @@ PanelWindow {
                                         ColorAnimation { duration: 150 }
                                     }
 
-                                    TapHandler {
-                                        acceptedButtons: Qt.LeftButton
-                                        onDoubleTapped: row.beginEdit()
-                                    }
+                                    Keys.onEscapePressed: label.deselect()
                                 }
 
                                 TextInput {
@@ -1067,7 +1070,7 @@ PanelWindow {
                                     color: mt.accentCyan
                                 }
 
-                                // Grip / edit / delete, floating over the right end of the row on hover
+                                // Grip / copy / edit / delete, floating over the right end of the row on hover
                                 // (not while it is being edited).
                                 Rectangle {
                                     id: actions
@@ -1134,6 +1137,20 @@ PanelWindow {
                                                 onReleased: list.endDrag()
                                                 onCanceled: list.endDrag()
                                             }
+                                        }
+
+                                        // Copy the task's text to the clipboard; a tick says it went.
+                                        IconBtn {
+                                            id: copyBtn
+                                            property bool copied: false
+                                            icon: copied ? "check" : "content_copy"
+                                            hoverColor: mt.accentCyan
+                                            onClicked: {
+                                                Quickshell.execDetached(["wl-copy", "--", row.title])
+                                                copyBtn.copied = true
+                                                copiedTimer.restart()
+                                            }
+                                            Timer { id: copiedTimer; interval: 1100; onTriggered: copyBtn.copied = false }
                                         }
 
                                         IconBtn {

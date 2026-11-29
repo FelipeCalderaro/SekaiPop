@@ -1,0 +1,29 @@
+{
+    "id": "claude-usage",
+    "name": "Claude Usage",
+    "version": "1.0.0",
+    "api": 1,
+    "description": "How much of your Claude Code limits you've used (session, week, per model, extra usage) and when each resets.",
+    "icon": "data_usage",
+    "bar": {
+        "label": "Claude Usage",
+        "icon": "data_usage"
+    },
+    "settings": {
+        "minutes": 5,
+        "alertOnReset": false
+    },
+    "settingsInfo": {
+        "minutes": {
+            "label": "Check every",
+            "description": "Uses Claude Code's own sign-in (~/.claude/.credentials.json); asks only api.anthropic.com.",
+            "min": 1,
+            "max": 60,
+            "unit": "minutes"
+        },
+        "alertOnReset": {
+            "label": "Alert me when it resets",
+            "description": "A desktop notification when a limit you've used resets (notify-send, or D-Bus straight to the notification server when it's missing)."
+        }
+    }
+}

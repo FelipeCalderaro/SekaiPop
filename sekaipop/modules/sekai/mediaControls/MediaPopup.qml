@@ -407,6 +407,7 @@ SekaiPopup {
                 ringWidth: 5
                 fillColor: mt.surfaceHover
                 pressed: jacketArea.pressed || !root.playing
+                fingerDown: jacketArea.pressed
                 rotation: -4
                 transformOrigin: Item.Center
 
@@ -597,6 +598,7 @@ SekaiPopup {
                 transformOrigin: Item.Center
                 // Sinks like a key while you hold the playhead.
                 pressed: root.scrubbing
+                fingerDown: false
 
                 Text {
                     anchors.fill: parent

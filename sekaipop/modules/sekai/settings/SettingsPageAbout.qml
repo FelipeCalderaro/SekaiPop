@@ -57,6 +57,57 @@ SettingsPage {
         }
     }
 
+    // What an update brought since you last looked (UpdateService.freshItems), until "Got it".
+    SectionCard {
+        visible: UpdateService.freshItems.length > 0
+        title: "New since you last looked"
+
+        Repeater {
+            model: UpdateService.freshItems.slice(0, 14)
+
+            delegate: Row {
+                required property var modelData
+                spacing: 9
+                width: page.halfWidth * 2
+
+                Rectangle {
+                    y: 7
+                    width: 9
+                    height: 9
+                    radius: 2
+                    rotation: 45
+                    color: mt.accentMint
+                    border.width: 2
+                    border.color: mt.pLine
+                }
+                Text {
+                    width: parent.width - 18
+                    wrapMode: Text.WordWrap
+                    textFormat: Text.MarkdownText
+                    text: modelData.text
+                    color: mt.pInk
+                    font.family: mt.fontFamily
+                    font.pixelSize: 15
+                }
+            }
+        }
+
+        Text {
+            visible: UpdateService.freshItems.length > 14
+            text: "…and " + (UpdateService.freshItems.length - 14) + " more in the changelog below"
+            color: mt.pInkSub
+            font.family: mt.fontFamily
+            font.pixelSize: 14
+        }
+
+        SettingAction {
+            icon: "done_all"
+            label: "Got it"
+            detail: UpdateService.freshItems.length + (UpdateService.freshItems.length === 1 ? " new change" : " new changes")
+            onActivated: UpdateService.markSeen()
+        }
+    }
+
     SectionCard {
         id: heroCard
         title: "This shell"
@@ -149,6 +200,114 @@ SettingsPage {
                     label: SettingsService.changedCount === 0 ? "Default settings"
                         : SettingsService.changedCount + (SettingsService.changedCount === 1 ? " setting changed" : " settings changed")
                     icon: "tune"
+                }
+            }
+        }
+    }
+
+    // The SIM tray: the whole look as one file (SimCardService.qml, scripts/state/sim-card.sh).
+    SectionCard {
+        title: "SIM card"
+
+        SettingAction {
+            icon: "sim_card_download"
+            label: "Pop out the SIM"
+            detail: SimCardService.busy ? "Writing…"
+                : SimCardService.message !== "" ? SimCardService.message
+                : "Your whole look as a .sekaisim with a picture of it, copied to paste in a chat (notes, calendars and secrets stay home)"
+            busy: SimCardService.busy
+            onActivated: SimCardService.eject("")
+        }
+
+        SettingAction {
+            icon: "sim_card"
+            label: "Slot in a SIM"
+            detail: SimCardService.card ? "Look it over below" : "Pick a .sekaisim and see what it is before wearing it"
+            busy: SimCardService.busy
+            onActivated: SimCardService.choose()
+        }
+
+        // The card picked, before it is worn: its picture and what it holds.
+        Row {
+            visible: SimCardService.card !== null
+            width: page.halfWidth * 2
+            spacing: 18
+
+            Rectangle {
+                width: 320
+                height: 180
+                radius: 16
+                color: mt.pSurfaceHover
+                border.width: mt.borderWidth
+                border.color: mt.pLine
+                clip: true
+                Image {
+                    anchors.fill: parent
+                    anchors.margins: mt.borderWidth
+                    source: SimCardService.card && SimCardService.card.preview ? "file://" + SimCardService.card.preview : ""
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    cache: false
+                }
+                Text {
+                    anchors.centerIn: parent
+                    visible: !(SimCardService.card && SimCardService.card.preview)
+                    text: "No picture in this card"
+                    color: mt.pInkSub
+                    font.family: mt.fontFamily
+                    font.pixelSize: 14
+                }
+            }
+
+            Column {
+                width: parent.width - 320 - 18
+                spacing: 6
+                readonly property var c: SimCardService.card || ({})
+                Text {
+                    width: parent.width
+                    elide: Text.ElideMiddle
+                    text: (parent.c.file || "").replace(/^.*\//, "")
+                    color: mt.pInk
+                    font.family: mt.fontFamily
+                    font.pixelSize: 19
+                    font.weight: Font.ExtraBold
+                    font.styleName: mt.fontStyleBold
+                }
+                Text {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: [parent.c.theme ? "Theme: " + parent.c.theme + (parent.c.mode ? " (" + parent.c.mode + ")" : "") : "",
+                           parent.c.presets ? parent.c.presets + (parent.c.presets === 1 ? " desktop preset" : " desktop presets") : "",
+                           parent.c.plugins ? parent.c.plugins + (parent.c.plugins === 1 ? " plugin" : " plugins") : "",
+                           parent.c.layouts ? parent.c.layouts + (parent.c.layouts === 1 ? " window layout" : " window layouts") : "",
+                           parent.c.made ? "made " + String(parent.c.made).slice(0, 10) : ""].filter(x => x !== "").join(" · ")
+                    color: mt.pInkSub
+                    font.family: mt.fontFamily
+                    font.pixelSize: 15
+                }
+                Text {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: "Wearing it replaces your look; yours is backed up first and the shell reloads."
+                    color: mt.pInkSub
+                    font.family: mt.fontFamily
+                    font.pixelSize: 13
+                }
+                Row {
+                    spacing: 12
+                    SettingAction {
+                        icon: "checkroom"
+                        label: "Wear it"
+                        detail: "Back up mine, then reload"
+                        busy: SimCardService.busy
+                        onActivated: SimCardService.insert("")
+                    }
+                    SettingAction {
+                        icon: "close"
+                        label: "Cancel"
+                        detail: "Keep my look"
+                        onActivated: SimCardService.forget()
+                    }
                 }
             }
         }
@@ -337,7 +496,7 @@ SettingsPage {
     }
 
     SectionCard {
-        title: "What's new"
+        title: "Changelog"
 
         Text {
             visible: UpdateService.changelog.length === 0

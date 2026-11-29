@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.services
 
 // Workspace switcher, drawn natively (Pill.qml) instead of from
 // exported PNG/SVG assets — no image files to manage, and it's true
@@ -114,7 +115,37 @@ Item {
 
     // The five attribute pastels (Theme.attributeColors: the same five colours in
     // every theme but Monochrome, where they are greys).
-    readonly property var activeColors: mt.attributeColors
+    // With "bar.unitColors" on, the six unit colours instead (Theme.unitColors).
+    readonly property var activeColors: SettingsService.flag("bar.unitColors") ? mt.unitColors : mt.attributeColors
+
+    // The active badge bounces on the music's bass (PcCavaService.beat), "bar.workspaceBeat".
+    // `bounce` is the extra scale the beat adds, eased back to 0.
+    readonly property bool beatOn: SettingsService.flag("bar.workspaceBeat") && root.visible
+    property real bounce: 0
+    property bool beatCounted: false
+    function syncBeat() {
+        if (root.beatOn === root.beatCounted)
+            return
+        root.beatCounted = root.beatOn
+        PcCavaService.demandBeat(root.beatOn ? 1 : -1)
+    }
+    onBeatOnChanged: root.syncBeat()
+    Component.onCompleted: root.syncBeat()
+    Component.onDestruction: if (root.beatCounted) PcCavaService.demandBeat(-1)
+
+    Connections {
+        target: root.beatCounted ? PcCavaService : null
+        function onBeat(strength) {
+            bounceAnim.peak = 0.06 + 0.08 * strength
+            bounceAnim.restart()
+        }
+    }
+    SequentialAnimation {
+        id: bounceAnim
+        property real peak: 0.1
+        NumberAnimation { target: root; property: "bounce"; to: bounceAnim.peak; duration: 50; easing.type: Easing.OutQuad }
+        NumberAnimation { target: root; property: "bounce"; to: 0; duration: 220; easing.type: Easing.OutCubic }
+    }
 
     // Flat bar: as wide as the row, activeSize + shadow tall.
     // Standing bar: activeSize wide, as tall as the column.
@@ -232,6 +263,14 @@ Item {
                     height: root.idleSize + mt.shadowOffset
 
                     scale: wrap.isActive ? root.activeZoom : 1.0
+                    // The beat's bounce rides on top of the zoom (its own transform, so the
+                    // zoom's eased Behavior never smooths the beat away).
+                    transform: Scale {
+                        origin.x: badge.width / 2
+                        origin.y: badge.height / 2
+                        xScale: wrap.isActive ? 1 + root.bounce : 1
+                        yScale: xScale
+                    }
 
                     // Physical press: pushes into its own shadow on
                     // mouse-down, pops back on release. Combines the
@@ -239,6 +278,7 @@ Item {
                     // above, so it looks the same whether a human
                     // clicked it or a keyboard shortcut switched to it.
                     pressed: badgeArea.pressed || wrap.keyPulse
+                    fingerDown: badgeArea.pressed
 
                     // Soft bounce on the way in and out — tuned down
                     // from a full dock-style overshoot so it reads as
@@ -343,6 +383,12 @@ Item {
 
                 // Pressed: shrinks a little, like the other buttons dip.
                 scale: dotArea.pressed ? 0.88 : 1.0
+                transform: Scale {
+                    origin.x: dot.width / 2
+                    origin.y: dot.height / 2
+                    xScale: dot.isActive ? 1 + root.bounce : 1
+                    yScale: xScale
+                }
                 Behavior on scale {
                     NumberAnimation { duration: dotArea.pressed ? 70 : 200; easing.type: Easing.OutBack; easing.overshoot: 2 }
                 }

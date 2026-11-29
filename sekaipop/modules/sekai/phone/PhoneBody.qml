@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Widgets
 import "../../common/functions/PhoneMath.js" as PM
 import qs.modules.common
 import qs.services
@@ -131,6 +132,11 @@ Item {
     property real yawOffset: 0
     property real pitchOffset: 0
     property real rollOffset: 0
+    // Nothing on a phone makes a click sound (UiSounds.onPhone).
+    readonly property bool phoneScreen: true
+    // The sheen over the glass (see Glare, at the end): 0 = none, 1 = full; and where it sits, -1..1.
+    property real glare: 0
+    property real glareShift: 0
 
     // The most the offsets above will ever be turned to (and a bit past,
     // for a wobble). Only used to work out how far the phone swings out
@@ -1244,6 +1250,33 @@ Item {
                                 radius: 1.5
                                 color: mt.phoneLensGlint
                             }
+                        }
+                    }
+                }
+
+                // Glare: a soft diagonal sheen over the glass, notch and all. It slides with
+                // `glareShift` (-1..1; the Quick Panel feeds the pointer's lean) so the phone
+                // reads as a lit object, not a picture. 0 opacity = not built into the frame.
+                ClippingRectangle {
+                    visible: root.glare > 0
+                    anchors.fill: parent
+                    anchors.margins: root.rimWidth
+                    radius: root.cornerRadius - root.rimWidth
+                    color: "transparent"
+
+                    Rectangle {
+                        width: parent.width * 0.34
+                        height: parent.height * 1.6
+                        anchors.centerIn: parent
+                        anchors.horizontalCenterOffset: parent.width * (-0.18 - root.glareShift * 0.32)
+                        rotation: 24
+                        opacity: root.glare
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0) }
+                            GradientStop { position: 0.45; color: Qt.rgba(1, 1, 1, 0.09) }
+                            GradientStop { position: 0.55; color: Qt.rgba(1, 1, 1, 0.12) }
+                            GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0) }
                         }
                     }
                 }

@@ -34,6 +34,14 @@ SettingsPage {
             onPicked: id => SettingsService.set("weather.fahrenheit", id === "fahrenheit")
         }
 
+        SettingToggle {
+            icon: "sports_esports"
+            label: "Steam notifications on the phone"
+            detail: SteamNotifyService.status + " · opens Steam's local debugging port"
+            checked: SettingsService.flag("steam.notify")
+            onToggled: SettingsService.toggle("steam.notify")
+        }
+
         SettingChoice {
             label: "Notification alert"
             sublabel: "Phone: the Quick Panel's phone rises. Popups: a stack of cards in the corner"
@@ -203,6 +211,31 @@ SettingsPage {
             detail: SettingsService.flag("panel.typeToSearch") ? "A letter opens Apps" : "OFF"
             checked: SettingsService.flag("panel.typeToSearch")
             onToggled: SettingsService.toggle("panel.typeToSearch")
+        }
+
+        // The phone leans toward the pointer and a glare slides over its glass (QuickPanel.qml stage.look*).
+        SettingSlider {
+            width: page.halfWidth
+            icon: "3d_rotation"
+            label: "Lean toward the pointer"
+            from: 0
+            to: 5
+            step: 0.5
+            decimals: 1
+            suffix: "°"
+            specialValue: 0
+            specialText: "Off"
+            value: SettingsService.get("quick.lookTilt")
+            onMoved: v => SettingsService.set("quick.lookTilt", v)
+        }
+
+        SettingToggle {
+            icon: "flare"
+            label: "Glass glare"
+            detail: SettingsService.flag("quick.flat") ? "Not on the flat 2D phone"
+                : SettingsService.flag("quick.glare") ? "A sheen slides over the screen" : "OFF"
+            checked: SettingsService.flag("quick.glare")
+            onToggled: SettingsService.toggle("quick.glare")
         }
 
         // Behind the Quick and Apps screens alike (PanelImages.phoneWallpaperFor). "A
@@ -490,10 +523,186 @@ SettingsPage {
         }
     }
 
+    // Passwords the system asks for: on the sideways phone, filled from a password manager
+    // (PasswordService.qml, VaultService.qml, docs/PASSWORDS.md).
+    SectionCard {
+        title: "Passwords"
+
+        SettingToggle {
+            icon: "screen_rotation"
+            label: "Password phone"
+            detail: SettingsService.flag("auth.phone") ? "Admin, sudo and ssh prompts on the sideways phone" : "OFF: a plain card"
+            checked: SettingsService.flag("auth.phone")
+            onToggled: SettingsService.toggle("auth.phone")
+        }
+
+        SettingChoice {
+            label: "Password manager"
+            sublabel: VaultService.enabled
+                ? (VaultService.status === "missing" ? "Its command line tool isn't installed (Bitwarden: bitwarden-cli; rbw: rbw)"
+                    : VaultService.status === "signedout" ? "Log in once in a terminal first (bw login, or rbw login)"
+                    : VaultService.status === "locked" ? "Locked: the phone unlocks it when a password is asked"
+                    : VaultService.status === "ready" ? "Unlocked: its entries show on the phone"
+                    : "Checking…")
+                : "Fill system passwords from your vault. Optional; more can be added in scripts/passwords/providers"
+            current: SettingsService.get("passwords.provider")
+            options: [{ id: "", label: "Off", icon: "block" }, { id: "auto", label: "Auto", icon: "auto_awesome" }].concat(VaultService.providers.map(p => ({ id: p.id, label: p.name, icon: "passkey" })))
+            onPicked: id => SettingsService.set("passwords.provider", id)
+        }
+
+        SettingText {
+            visible: VaultService.enabled
+            label: "Entry for the system password"
+            sublabel: "What to look up when polkit or sudo asks: the name of the vault entry holding your login password"
+            value: SettingsService.get("passwords.entry")
+            placeholder: "linux login"
+            onSubmitted: text => SettingsService.set("passwords.entry", text.trim())
+            onCleared: SettingsService.set("passwords.entry", "")
+        }
+
+        SettingToggle {
+            visible: VaultService.enabled
+            icon: "auto_fix_high"
+            label: "Fill by itself"
+            detail: SettingsService.flag("passwords.autoFill") ? "One match is typed in; Enter sends it" : "OFF: click the entry"
+            checked: SettingsService.flag("passwords.autoFill")
+            onToggled: SettingsService.toggle("passwords.autoFill")
+        }
+
+        SettingToggle {
+            visible: VaultService.enabled
+            icon: "keyboard_return"
+            label: "Enter after typing"
+            detail: SettingsService.flag("passwords.typeEnter") ? "Super + Shift + P's Type it signs in too" : "OFF: it types, you press Enter"
+            checked: SettingsService.flag("passwords.typeEnter")
+            onToggled: SettingsService.toggle("passwords.typeEnter")
+        }
+
+        SettingStepper {
+            visible: VaultService.enabled
+            icon: "content_paste_off"
+            label: "Clear a copied password after"
+            from: 5
+            to: 300
+            step: 5
+            suffix: " s"
+            value: SettingsService.get("passwords.clearSeconds")
+            onMoved: v => SettingsService.set("passwords.clearSeconds", v)
+        }
+
+        // The browser bridge: password fields in the browser ask the phone (docs/PASSWORDS.md).
+        SettingAction {
+            visible: VaultService.enabled
+            icon: "public"
+            label: "Fill in the browser"
+            detail: VaultService.bridgeBusy ? "Setting up…"
+                : VaultService.bridgeMessage !== "" ? VaultService.bridgeMessage
+                : "Password fields in Zen / Firefox ask the phone instead of the Bitwarden extension"
+            busy: VaultService.bridgeBusy
+            onActivated: VaultService.setupBrowser()
+        }
+
+        SettingStepper {
+            visible: VaultService.enabled
+            icon: "lock_clock"
+            label: "Lock the vault after"
+            from: 1
+            to: 240
+            step: 5
+            suffix: " min"
+            value: SettingsService.get("passwords.lockMinutes")
+            onMoved: v => SettingsService.set("passwords.lockMinutes", v)
+        }
+    }
+
+    // Small touches that make the shell feel alive: the stage light (StageLight.qml) and the
+    // clock's unit greeting (GreetingService.qml).
+    SectionCard {
+        title: "Feel"
+
+        SettingToggle {
+            icon: "wb_twilight"
+            label: "Stage light follows the day"
+            detail: SettingsService.flag("stage.timeOfDay") ? "Cool at dawn, steep at noon, amber at dusk" : "OFF"
+            checked: SettingsService.flag("stage.timeOfDay")
+            onToggled: SettingsService.toggle("stage.timeOfDay")
+        }
+
+        SettingSlider {
+            visible: SettingsService.flag("stage.timeOfDay")
+            width: page.halfWidth
+            icon: "contrast"
+            label: "How much it changes"
+            from: 10
+            to: 100
+            step: 10
+            suffix: "%"
+            value: Math.round(SettingsService.get("stage.strength") * 100)
+            onMoved: v => SettingsService.set("stage.strength", v / 100)
+        }
+
+        SettingToggle {
+            icon: "waving_hand"
+            label: "Unit greeting"
+            detail: SettingsService.flag("greet.enabled") ? "The clock says hello once per session" : "OFF"
+            checked: SettingsService.flag("greet.enabled")
+            onToggled: SettingsService.toggle("greet.enabled")
+        }
+    }
+
     // The error sound: the bell a terminal (kitty) and GTK apps play on a refused key, like a
     // Backspace with nothing to delete. SoundService / scripts/theming/error-sound.sh (docs/SOUNDS.md).
     SectionCard {
         title: "Sounds"
+
+        // Keycap sounds: UiSounds.qml, made by scripts/theming/ui-sounds.py.
+        SettingChoice {
+            label: "Click sounds"
+            sublabel: SettingsService.get("sound.ui") === "auto"
+                ? "Keys thock, switches tick, cards pop and get swallowed. Auto: each unit theme has its own material (now " + UiSounds.current + ")"
+                : "Keys thock, switches tick, cards pop and get swallowed. Quiet during Game Mode"
+            current: SettingsService.get("sound.ui")
+            options: [
+                { id: "auto", label: "Auto", icon: "palette" },
+                { id: "thock", label: "Thock", icon: "keyboard" },
+                { id: "bubbly", label: "Bubbly", icon: "bubble_chart" },
+                { id: "lofi", label: "Lo-fi", icon: "nightlight" },
+                { id: "chip", label: "Chip", icon: "videogame_asset" },
+                { id: "crystal", label: "Crystal", icon: "diamond" },
+                { id: "off", label: "Off", icon: "volume_off" }
+            ]
+            onPicked: id => SettingsService.set("sound.ui", id)
+        }
+
+        // Two volumes, each its own: the clicks above, and the system's notification sounds
+        // (popups, the bell, other apps' alerts), which used to silence the clicks too.
+        SettingSlider {
+            width: page.halfWidth
+            icon: "notifications_active"
+            label: "Notification sounds"
+            from: 0
+            to: 100
+            step: 5
+            suffix: "%"
+            specialValue: 0
+            specialText: "Silent"
+            value: Math.max(0, SoundService.eventVolume)
+            onMoved: v => SoundService.setEventVolume(v)
+            Component.onCompleted: SoundService.refreshEvent()
+        }
+
+        SettingSlider {
+            visible: SettingsService.get("sound.ui") !== "off"
+            width: page.halfWidth
+            icon: "volume_up"
+            label: "Click volume"
+            from: 5
+            to: 100
+            step: 5
+            suffix: "%"
+            value: Math.round(SettingsService.get("sound.uiVolume") * 100)
+            onMoved: v => SettingsService.set("sound.uiVolume", v / 100)
+        }
 
         SettingChoice {
             label: "Error sound"

@@ -137,6 +137,7 @@ Pill {
     // mediaArea below already means the click half of this never
     // fires while there's nothing to click.
     pressed: mediaArea.pressed || root.keyPulse
+    fingerDown: mediaArea.pressed
 
     implicitWidth: artWidth + dividerWidth + textMargin * 2 + root.vizReserve
         + Math.max(titleText.implicitWidth, artistText.visible ? artistText.implicitWidth : 0)

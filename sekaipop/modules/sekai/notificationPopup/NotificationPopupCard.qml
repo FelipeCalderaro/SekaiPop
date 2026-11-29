@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Widgets
 import qs.modules.common
+import qs.services
 import qs.modules.common.widgets
 import "../../common/functions/NotifyKinds.js" as NK
 
@@ -267,23 +268,25 @@ Item {
 
                     // Stage light: two bands across the plate.
                     Slant {
-                        x: 36 - height * 0.18 / 2
-                        width: 22 + height * 0.18
+                        readonly property real tilt: 0.18 + StageLight.skew
+                        x: 36 + card.plateW * StageLight.shift * 0.5 - height * tilt / 2
+                        width: 22 + height * tilt
                         height: parent.height
-                        skew: 0.18
+                        skew: tilt
                         radius: 0
-                        color: Qt.rgba(1, 1, 1, area.containsMouse ? 0.34 : 0.22)
+                        color: StageLight.band(area.containsMouse ? 0.34 : 0.22)
                         Behavior on color {
                             ColorAnimation { duration: 160 }
                         }
                     }
                     Slant {
-                        x: 66 - height * 0.18 / 2
-                        width: 9 + height * 0.18
+                        readonly property real tilt: 0.18 + StageLight.skew
+                        x: 66 + card.plateW * StageLight.shift * 0.5 - height * tilt / 2
+                        width: 9 + height * tilt
                         height: parent.height
-                        skew: 0.18
+                        skew: tilt
                         radius: 0
-                        color: Qt.rgba(1, 1, 1, area.containsMouse ? 0.34 : 0.22)
+                        color: StageLight.band(area.containsMouse ? 0.34 : 0.22)
                         Behavior on color {
                             ColorAnimation { duration: 160 }
                         }

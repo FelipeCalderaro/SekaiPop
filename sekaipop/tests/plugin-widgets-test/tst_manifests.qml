@@ -11,7 +11,7 @@ TestCase {
     name: "BundledManifests"
 
     readonly property string root: Qt.resolvedUrl("../../../plugins/").toString()
-    readonly property var ids: ["countdowns", "gif-frame", "ping-board", "cover-wall", "market-ticker", "rain-radar", "desk-pet"]
+    readonly property var ids: ["countdowns", "gif-frame", "ping-board", "cover-wall", "market-ticker", "rain-radar", "desk-pet", "claude-usage", "stamp-card"]
 
     function read(url) {
         const x = new XMLHttpRequest()

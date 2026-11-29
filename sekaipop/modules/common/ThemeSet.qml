@@ -196,6 +196,13 @@ QtObject {
         ? ["#e4e4e4", "#b0b0b0", "#f6f6f6", "#8c8c8c", "#cecece"]
         : ["#8EE3EF", "#FF9ECB", "#FFE066", "#B39DDB", "#A5E6A5"]
 
+    // The six units, as light tints of their colours so the navy number on a badge still
+    // reads: Leo/need, MORE MORE JUMP!, Vivid BAD SQUAD, Wonderlands×Showtime,
+    // 25-ji Nightcord, Virtual Singer. Monochrome keeps its greys.
+    readonly property var unitColors: mono
+        ? attributeColors
+        : ["#8899EE", "#A8E87A", "#F5679C", "#FFB84D", "#B98AC6", "#7FDDD3"]
+
     readonly property int pillHeight: 36
     readonly property int radiusOuter: 13
     readonly property int radiusBadge: 15

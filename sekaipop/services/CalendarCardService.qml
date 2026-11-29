@@ -88,7 +88,13 @@ Singleton {
     }
 
     function rebuild() {
-        const s = EM.sorted(root.mine.concat(root.remote))
+        // An event added here and already in Google comes back in the feed too: the card's
+        // own copy (the one you can edit) is shown, the feed's is left out.
+        const pushed = {}
+        for (const e of root.mine)
+            if (e.gid)
+                pushed[e.gid + "@google.com"] = true
+        const s = EM.sorted(root.mine.concat(root.remote.filter(e => !e.uid || !pushed[e.uid])))
         root.events = s
         root.byDay = EM.byDay(s)
     }
@@ -109,6 +115,7 @@ Singleton {
             c.id = "g:" + i
             c.remote = true
             c.src = typeof src[i].src === "string" ? src[i].src : ""
+            c.uid = typeof src[i].uid === "string" ? src[i].uid : ""
             out.push(c)
         }
         root.remote = out
@@ -260,8 +267,12 @@ Singleton {
         if (!c)
             return ""
         c.id = EM.newId(root.mine)
+        // Added while a Google account is connected: it goes to Google too (deadlines stay here).
+        c.push = root.googleOn && c.kind === "event"
         root.setEvents(root.mine.concat([c]))
         root.persist()
+        if (c.push)
+            root.gEnqueue({ op: "insert", id: c.id, body: c })
         return c.id
     }
 
@@ -277,6 +288,9 @@ Singleton {
             return false
         root.setEvents(root.mine.map(e => e.id === id ? next : e))
         root.persist()
+        // ponytail: an edit made while its insert is still on the way isn't sent; queue it behind the insert if that bites
+        if (next.gid && !("done" in fields && Object.keys(fields).length === 1))
+            root.gEnqueue({ op: "update", gid: next.gid, body: next })
         return true
     }
 
@@ -290,7 +304,195 @@ Singleton {
             return false
         root.setEvents(root.mine.filter(e => e.id !== id))
         root.persist()
+        if (e.gid)
+            root.gEnqueue({ op: "delete", gid: e.gid })
         return true
+    }
+
+    // ===== reminders =====
+    // A notification (the shell's own, through notify-send) before each event: at the event's own
+    // reminders (from Google, VALARM) or `calendar.remindDefault` minutes before; an all-day event
+    // without its own at 09:00 that day. Each one once: `notified` (saved) holds the ones said.
+    property var notified: ({})
+
+    Timer {
+        interval: 30000
+        repeat: true
+        running: root.loaded
+        triggeredOnStart: true
+        onTriggered: root.checkReminders()
+    }
+
+    function checkReminders() {
+        if (!SettingsService.flag("calendar.notify"))
+            return
+        const due = EM.dueReminders(root.events, Date.now(), SettingsService.get("calendar.remindDefault"), 9, root.notified)
+        if (due.length === 0)
+            return
+        const next = {}
+        // keep only what is still recent (the key's day from yesterday on)
+        const y = new Date()
+        y.setDate(y.getDate() - 1)
+        const since = EM.keyOf(y)
+        for (const k in root.notified)
+            if (root.notified[k] >= since)
+                next[k] = root.notified[k]
+        for (const r of due) {
+            next[r.key] = r.ev.date
+            root.notify(r.ev, r.minutes)
+        }
+        root.notified = next
+        root.persist()
+    }
+
+    function minutesText(m) {
+        if (m >= 1440 && m % 1440 === 0)
+            return (m / 1440) + " d"
+        if (m >= 60)
+            return Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "")
+        return m + " min"
+    }
+
+    function notify(ev, minutes) {
+        const today = EM.keyOf(new Date())
+        let when
+        if (!ev.time)
+            when = ev.date === today ? "Today" : "Tomorrow"
+        else
+            when = (minutes <= 0 ? "Now" : "In " + root.minutesText(minutes)) + " · " + ev.time
+                + (ev.date !== today ? " tomorrow" : "")
+        const body = [when, ev.note, ev.src].filter(x => !!x).join(" · ")
+        Quickshell.execDetached(["notify-send", "-a", "Calendar", "-i", "material:event", ev.title, body])
+    }
+
+    // ===== Google Calendar: events added here go there too =====
+    // scripts/calendar/gcal-write.py, with your own OAuth client (Settings -> Desktop -> Google
+    // calendars). Adds, changes and deletes only the events the card added while connected.
+    property string googleEmail: ""
+    readonly property bool googleOn: root.googleEmail !== ""
+    property string googleError: ""
+    readonly property string writeScript: Directories.script("calendar/gcal-write.py")
+    property var gqueue: []
+
+    function gEnqueue(job) {
+        root.gqueue = root.gqueue.concat([job])
+        root.gNext()
+    }
+
+    function gNext() {
+        if (gw.running || root.gqueue.length === 0)
+            return
+        gw.job = root.gqueue[0]
+        gw.command = ["python3", "-I", root.writeScript, gw.job.op].concat(gw.job.gid ? [gw.job.gid] : [])
+        gw.running = true
+    }
+
+    function setGid(id, gid) {
+        root.setEvents(root.mine.map(e => e.id === id ? Object.assign({}, e, { gid: gid }) : e))
+        root.persist()
+    }
+
+    // Events that should be in Google and aren't yet (added while offline): tried again.
+    function pushPending() {
+        if (!root.googleOn)
+            return
+        for (const e of root.mine)
+            if (e.push && !e.gid && !root.gqueue.some(j => j.op === "insert" && j.id === e.id))
+                root.gEnqueue({ op: "insert", id: e.id, body: e })
+    }
+
+    Timer {
+        interval: 300000
+        repeat: true
+        running: root.googleOn && root.loaded
+        onTriggered: root.pushPending()
+    }
+
+    Process {
+        id: gw
+        property var job: null
+        stdinEnabled: true
+        onStarted: {
+            if (gw.job && gw.job.body)
+                gw.write(JSON.stringify(gw.job.body) + "\n")
+            gw.stdinEnabled = false
+        }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const job = gw.job
+                let r = {}
+                try { r = JSON.parse(text) } catch (e) { r = { error: "no answer" } }
+                root.googleError = r.error || ""
+                if (!r.error && job && job.op === "insert" && r.id)
+                    root.setGid(job.id, r.id)
+                root.gqueue = root.gqueue.slice(1)
+            }
+        }
+        onExited: {
+            gw.stdinEnabled = true
+            gNextSoon.restart()
+        }
+    }
+
+    Timer {
+        id: gNextSoon
+        interval: 50
+        onTriggered: root.gNext()
+    }
+
+    // Connects an account: the browser opens to sign in. done(error): "" when it worked.
+    property var connectDone: null
+    function connectGoogle(clientId, secret, done) {
+        if (connector.running)
+            return
+        root.connectDone = done || null
+        connector.secret = String(clientId || "").trim() + "\n" + String(secret || "").trim() + "\n"
+        connector.running = true
+    }
+
+    function forgetGoogle() {
+        Quickshell.execDetached(["python3", "-I", root.writeScript, "forget"])
+        root.googleEmail = ""
+        root.googleError = ""
+    }
+
+    readonly property bool connecting: connector.running
+
+    Process {
+        id: connector
+        property string secret: ""
+        stdinEnabled: true
+        command: ["python3", "-I", root.writeScript, "connect"]
+        onStarted: {
+            connector.write(connector.secret)
+            connector.secret = ""
+            connector.stdinEnabled = false
+        }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let r = {}
+                try { r = JSON.parse(text) } catch (e) { r = { error: "couldn't connect" } }
+                if (!r.error)
+                    root.googleEmail = r.email || "connected"
+                const done = root.connectDone
+                root.connectDone = null
+                if (done)
+                    done(r.error || "")
+                if (!r.error)
+                    root.pushPending()
+            }
+        }
+        onExited: connector.stdinEnabled = true
+    }
+
+    Process {
+        running: true
+        command: ["python3", "-I", root.writeScript, "status"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { root.googleEmail = JSON.parse(text).email || "" } catch (e) {}
+            }
+        }
     }
 
     // ===== card =====
@@ -338,7 +540,8 @@ Singleton {
             screen: root.screenName,
             shown: root.shown,
             size: root.size,
-            events: root.mine
+            events: root.mine,
+            notified: root.notified
         })
     }
 
@@ -356,6 +559,8 @@ Singleton {
             root.shown = s.shown !== false
             root.size = s.size === "2x2" ? "2x2" : "full"
             root.setEvents(EM.parseAll(s.events))
+            if (s.notified && typeof s.notified === "object")
+                root.notified = s.notified
         } catch (e) {
             // No file yet (first run) or an unreadable one: start with none.
         }

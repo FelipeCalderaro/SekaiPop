@@ -62,7 +62,8 @@ PY
     for mode in light dark darker; do
         log="$OUT/$id-$mode.log"
         sh "$here/render.sh" "$d" "$OUT/$id-$mode.png" "$mode" vs "$fx" >"$log" 2>&1
-        if [ -s "$OUT/$id-$mode.png" ] && ! grep -qiE "error|TypeError|ReferenceError|is not a type|cannot assign|unavailable" "$log"; then ok
+        # (a picture from the network that didn't come, a radar tile, is not the widget's error)
+        if [ -s "$OUT/$id-$mode.png" ] && ! grep -v "QML Image: Error transferring https\?://" "$log" | grep -qiE "error|TypeError|ReferenceError|is not a type|cannot assign|unavailable"; then ok
         else bad "$id: draws in $mode (see $log)"; head -5 "$log"; fi
     done
 done

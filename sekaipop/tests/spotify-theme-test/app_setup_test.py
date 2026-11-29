@@ -60,9 +60,17 @@ class AppSetup(unittest.TestCase):
               'loc=""; while [ $# -gt 0 ]; do [ "$1" = -location ] && { shift; loc=$1; }; shift; done\\n'
               'r=$(find "$loc" -name app.asar -path "*resources*" | sort -V | tail -n 1); [ -n "$r" ] && touch "$(dirname "$r")/_app.asar"\\n\' > "$out"\n',
               0o755)
+        # The system's tools, minus the apps these tests fake, so a Spicetify / Spotify / Discord
+        # installed on this machine doesn't stand in for "not installed" (/bin is /usr/bin on Arch).
+        sysbin = os.path.join(t, "sysbin")
+        os.makedirs(sysbin)
+        faked = {"spicetify", "spotify", "spotify-launcher", "discord", "Discord", "vesktop"}
+        for name in os.listdir("/usr/bin"):
+            if name not in faked:
+                os.symlink(os.path.join("/usr/bin", name), os.path.join(sysbin, name))
         self.env = {
             "HOME": t, "XDG_CONFIG_HOME": self.cfg, "XDG_CACHE_HOME": os.path.join(t, ".cache"),
-            "PATH": self.bin + ":/usr/bin:/bin", "FAKE_LOG": self.log, "FAKE_BIN": self.bin,
+            "PATH": self.bin + ":" + sysbin, "FAKE_LOG": self.log, "FAKE_BIN": self.bin,
             "SEKAIPOP_SPOTIFY_DIR": os.path.join(t, "none"), "SEKAIPOP_DISCORD_DIR": os.path.join(t, "none"),
             "SEKAIPOP_VENCORD_URL": "https://example.invalid/VencordInstallerCli-linux", "TMPDIR": t,
             "LANG": "C.UTF-8",

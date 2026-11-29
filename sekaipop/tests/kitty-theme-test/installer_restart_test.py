@@ -39,7 +39,9 @@ class InstallerRestartTest(unittest.TestCase):
                    'echo "Kitty: kitty.conf:1: background \\$term0 is not a valid colour" >&2; exit 1; fi ;; esac\n')
         self.hypr = self.write(self.home / 'config/hypr/hyprland.conf', '# user config\n')
         binaries = self.home / 'bin'
+        # (`qs list` says no shell runs, as in a fresh home: the installer then has none to restart)
         self.write(binaries / 'qs', '#!/bin/sh\nprintf "%s\\n" "$*" >> "$HOME/qs-calls"\n'
+                   'case "$1" in list) echo "No running instances."; exit 0 ;; esac\n'
                    'case "$*" in *"ipc call apptheme syncKitty") '
                    '[ -z "${TEST_IPC_OUTPUT:-}" ] || printf "%s\\n" "$TEST_IPC_OUTPUT"; '
                    'exit "${TEST_IPC_RESULT:-1}" ;; esac\n')
@@ -182,7 +184,8 @@ class InstallerRestartTest(unittest.TestCase):
     def test_skip_upgrade_explains_restart_requirement(self):
         self.write(self.installed / 'shell.qml', '// old shell\n')
         output = self.install('--kitty', 'keep')
-        self.assertIn('Restart SekaiPop to load the installed shell', output)
+        # outside Hyprland with no shell running there is nothing to restart: it says how to start it
+        self.assertIn('Start the shell yourself with:  qs -c sekaipop', output)
         self.assertEqual((self.installed / 'shell.qml').read_text(), '// new shell\n')
 
     def test_enable_never_calls_a_running_shell(self):
@@ -221,6 +224,7 @@ class InstallerRestartTest(unittest.TestCase):
         # Simulate a running shell which inherited a different config directory.
         qs = self.home / 'bin/qs'
         qs.write_text('#!/bin/sh\n'
+                      'case "$1" in list) echo "No running instances."; exit 0 ;; esac\n'
                       'case "$*" in *"ipc call apptheme syncKitty") '
                       'mkdir -p "$HOME/service-kitty"; '
                       'printf "background #112233\\n" > "$HOME/service-kitty/sekaipop-colors.conf" ;; esac\n')

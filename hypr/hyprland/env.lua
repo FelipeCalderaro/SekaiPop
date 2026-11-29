@@ -21,3 +21,9 @@ end
 
 -- File chooser for the avatar / banner picker: kdialog, zenity or yad. Unset = the shell picks.
 -- hl.env("SEKAIPOP_CHOOSER", "kdialog")
+
+-- Passwords asked by `sudo -A` and by ssh / git without a terminal come up on the shell's sideways
+-- phone (the same screen as polkit's, Bitwarden fill included). docs/PASSWORDS.md.
+local askpass = home_dir .. "/.config/quickshell/" .. qsConfig .. "/scripts/passwords/askpass.sh"
+if not os.getenv("SUDO_ASKPASS") then hl.env("SUDO_ASKPASS", askpass) end
+if not os.getenv("SSH_ASKPASS") then hl.env("SSH_ASKPASS", askpass) end

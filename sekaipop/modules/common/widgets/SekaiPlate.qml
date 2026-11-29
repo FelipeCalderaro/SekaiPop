@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Widgets
 import qs.modules.common
+import qs.services
 
 // The header plate every bar popup (Weather, Calendar, Battery, Discord) opens
 // with: a gradient slab on the shell's Pill (outline, ring, hard shadow) with
@@ -31,10 +32,13 @@ Item {
     // The halftone and the light bands. Dark dots / white bands suit a light
     // plate; a dark plate wants the other way round (set dotColor).
     property color dotColor: Qt.rgba(mt.colBorder.r, mt.colBorder.g, mt.colBorder.b, 0.16)
-    property color bandColor: Qt.rgba(1, 1, 1, 0.22)
+    // The bands follow the time of day (StageLight.qml, `stage.timeOfDay`).
+    property color bandColor: StageLight.band(0.22)
     property string dotCorner: "tr"
     property real dotSpacing: 14
     property bool pressed: false
+    // a press by the pointer (Pill.fingerDown: what makes the click sound)
+    property bool fingerDown: pressed
 
     // Big sticker numerals on the plate: a DARK fill inside the white ring. A
     // white fill merged into the white ring and the digits lost their shapes on
@@ -62,6 +66,7 @@ Item {
         ringWidth: root.ringWidth
         fillGradient: plateGradient
         pressed: root.pressed
+        fingerDown: root.fingerDown
 
         ClippingRectangle {
             anchors.fill: parent
@@ -77,20 +82,20 @@ Item {
                 dotColor: root.dotColor
             }
             Slant {
-                x: parent.width * 0.56
+                x: parent.width * (0.56 + StageLight.shift)
                 y: -8
                 width: 46
                 height: parent.height + 16
-                skew: 0.22
+                skew: 0.22 + StageLight.skew
                 radius: 0
                 color: root.bandColor
             }
             Slant {
-                x: parent.width * 0.56 + 56
+                x: parent.width * (0.56 + StageLight.shift) + 56
                 y: -8
                 width: 20
                 height: parent.height + 16
-                skew: 0.22
+                skew: 0.22 + StageLight.skew
                 radius: 0
                 color: root.bandColor
             }

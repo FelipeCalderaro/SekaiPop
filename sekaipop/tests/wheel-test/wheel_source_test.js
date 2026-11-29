@@ -20,11 +20,13 @@ walk(top)
 // Scroll areas that are not on WheelScroll on purpose, as "file:id".
 const other = {
     "modules/sekai/notificationPopup/NotificationPopup.qml:list": "interactive: false, never scrolls",
+    "modules/sekai/dock/DockShelfCard.qml:shelves": "one notch moves one whole shelf; its own WheelHandler calls Theme.wheelPx",
     "modules/sekai/cheatSheet/CheatSheet.qml:flick": "animated scroll; its own handler calls Theme.wheelPx",
     "modules/sekai/desktopWidgets/StickyNote.qml:flick": "sits under a text editor; its own handler calls Theme.wheelPx",
     "modules/sekai/overview/Overview.qml:viewport": "not a Flickable; its handler calls Theme.wheelPx",
     "modules/sekai/settings/SettingsPage.qml:chipStrip": "sideways row; its handler calls Theme.wheelPx(event, true)",
     "modules/sekai/editMode/EditThemeBoard.qml:flick": "sideways row; its handler calls Theme.wheelPx(event, true)",
+    "modules/sekai/editMode/EditMatugenControls.qml:flick": "sideways row; its handler calls Theme.wheelPx(event, true)",
     "modules/sekai/editMode/EditPresetBoard.qml:flick": "sideways row; its handler calls Theme.wheelPx(event, true)",
     "modules/sekai/editMode/EditTray.qml:shelf": "sideways row; its handler calls Theme.wheelPx(event, true)",
     "modules/sekai/palette/PaletteTool.qml:favFlick": "sideways row; its handler calls Theme.wheelPx(event, true)",
@@ -35,7 +37,7 @@ const other = {
 const views = []
 for (const f of files) {
     const rel = path.relative(top, f).split(path.sep).join("/")
-    const c = code(fs.readFileSync(f, "utf8"))
+    const c = code(require("../lib/themetext")(fs.readFileSync(f, "utf8")))
     const re = /\b(ListView|GridView|Flickable)\s*\{\s*id:\s*(\w+)/g
     let m
     while ((m = re.exec(c))) views.push({ rel, id: m[2], c })
@@ -52,7 +54,7 @@ for (const v of views) {
 // 2. nobody does their own wheel distance maths
 for (const f of files) {
     const rel = path.relative(top, f).split(path.sep).join("/")
-    const c = code(fs.readFileSync(f, "utf8"))
+    const c = code(require("../lib/themetext")(fs.readFileSync(f, "utf8")))
     // a handler that moves contentX / contentY / scrollBy must take its distance from Theme.wheelPx
     const re = /onWheel:\s*\w+\s*=>\s*\{([\s\S]*?)\n\s{0,40}\}\s*\n/g
     let m

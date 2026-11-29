@@ -5,7 +5,9 @@ import "kit"
 import "GifFrame.js" as GF
 
 // GIF Frame: a looping picture in a polaroid, taped or block frame. The source is a file, or a
-// folder it picks from at random (FolderListModel) and changes every `changeMinutes`.
+// folder it picks from at random (FolderListModel) and changes every `changeMinutes`. The grid
+// key (on hover) opens a picker of the folder's pictures: the ones ticked (`picks`, saved with
+// each desktop preset) are the only ones it shows, in turn; none ticked = any in the folder.
 // It plays only while the widget is on screen (host.working) and not paused.
 Item {
     id: root
@@ -16,16 +18,35 @@ Item {
     readonly property string home: String(StandardPaths.writableLocation(StandardPaths.HomeLocation)).replace("file://", "")
     readonly property string path: GF.expand(root.s.source, root.home)
     readonly property bool fromFolder: GF.isFolder(root.path)
-    property string current: root.fromFolder ? "" : root.path
+    readonly property var picks: GF.parsePicks(root.s.picks)
+    readonly property bool usePicks: root.picks.length > 0
+    // What it shows in turn: the picks, else the folder.
+    readonly property bool rotating: root.usePicks || root.fromFolder
+    property string current: root.rotating ? "" : root.path
+    property bool picking: false
     property bool paused: !root.s.autoplay
 
     readonly property real w: Math.max(140, root.s.width)
     readonly property string look: root.s.look
     readonly property real pad: root.look === "polaroid" ? 12 : (root.look === "tape" ? 8 : 0)
-    readonly property string cap: GF.caption(root.s.caption, root.current, root.s.showName)
-    readonly property real capH: root.look === "polaroid" ? (root.cap !== "" ? 40 : 26) : 0
+    // The picture's own caption (from the picks), else the widget's, else its file name.
+    readonly property string ownCap: root.usePicks ? GF.pickCaption(root.s.picks, root.current) : ""
+    readonly property string cap: GF.caption(root.ownCap !== "" ? root.ownCap : root.s.caption, root.current, root.s.showName)
+    readonly property bool canCaption: root.look === "polaroid" && root.usePicks && root.picks.indexOf(root.current) >= 0
+    property bool editingCap: false
+
+    // Typing a caption needs the keyboard: the host takes it only while editing.
+    Binding { target: root.host; property: "keyboard"; value: root.editingCap }
+
+    function saveCaption(text) {
+        if (root.editingCap)
+            root.host.setSetting("picks", GF.setCaption(root.s.picks, root.current, text))
+        root.editingCap = false
+    }
+    readonly property real capH: root.look === "polaroid" ? (root.cap !== "" || root.editingCap ? 40 : 26) : 0
     readonly property real picW: root.w - 2 * root.pad - (root.look === "block" ? 0 : 2 * root.t.borderWidth)
-    readonly property real picH: GF.boxHeight(root.picW, pic.implicitWidth, pic.implicitHeight)
+    readonly property real picH: root.picking ? Math.max(300, GF.boxHeight(root.picW, pic.implicitWidth, pic.implicitHeight))
+                                              : GF.boxHeight(root.picW, pic.implicitWidth, pic.implicitHeight)
 
     // room for the tilt and the tape sticking out
     implicitWidth: root.w + 24
@@ -39,11 +60,15 @@ Item {
         showHidden: false
         nameFilters: GF.EXTS.map(e => "*." + e).concat(GF.EXTS.map(e => "*." + e.toUpperCase()))
         sortField: FolderListModel.Name
-        onStatusChanged: if (status === FolderListModel.Ready) root.next()
-        onCountChanged: if (status === FolderListModel.Ready && root.current === "") root.next()
+        onStatusChanged: if (status === FolderListModel.Ready && !root.usePicks) root.next()
+        onCountChanged: if (status === FolderListModel.Ready && root.current === "" && !root.usePicks) root.next()
     }
 
     function next() {
+        if (root.usePicks) {
+            root.current = GF.pickNext(root.picks, root.current, Math.random())
+            return
+        }
         if (!root.fromFolder)
             return
         const names = []
@@ -52,10 +77,19 @@ Item {
         root.current = GF.pickNext(names, root.current, Math.random())
     }
 
+    // Picks changed (ticked here, typed in Settings, or a preset worn): show one of them now,
+    // unless what's on already is one.
+    onPicksChanged: if (root.usePicks ? root.picks.indexOf(root.current) < 0 : root.fromFolder) root.next()
+    onPathChanged: if (!root.rotating) root.current = root.path
+    // Picks already there when the widget is made (a preset at boot): onPicksChanged never fires,
+    // so nothing was chosen and it sat on "Looking in…" until Next.
+    Component.onCompleted: if (root.usePicks) root.next()
+
     Timer {
         interval: Math.max(1, root.s.changeMinutes) * 60000
         repeat: true
-        running: root.fromFolder && root.s.changeMinutes > 0 && root.host.working
+        running: root.rotating && root.s.changeMinutes > 0 && root.host.working
+                 && (root.usePicks ? root.picks.length > 1 : true)
         onTriggered: root.next()
     }
 
@@ -101,14 +135,14 @@ Item {
                 cache: false
                 smooth: true
                 playing: root.host.working && !root.paused
-                onStatusChanged: if (status === AnimatedImage.Error && root.fromFolder) retry.restart()
+                onStatusChanged: if (status === AnimatedImage.Error && root.rotating) retry.restart()
             }
             // one bad file in a folder: try another a moment later, not a broken frame forever
             Timer { id: retry; interval: 1500; onTriggered: root.next() }
 
             // nothing to show: said in words
             Column {
-                visible: pic.status !== AnimatedImage.Ready
+                visible: pic.status !== AnimatedImage.Ready && !root.picking
                 anchors.centerIn: parent
                 width: parent.width - 24
                 spacing: 6
@@ -145,7 +179,7 @@ Item {
                 anchors.margins: 6
                 spacing: 6
                 opacity: hover.hovered || root.host.selected ? 1 : 0
-                visible: opacity > 0 && pic.status === AnimatedImage.Ready
+                visible: opacity > 0 && !root.picking && (pic.status === AnimatedImage.Ready || root.fromFolder)
                 Behavior on opacity { NumberAnimation { duration: 140 } }
                 Key {
                     t: root.t
@@ -158,15 +192,205 @@ Item {
                     t: root.t
                     keyHeight: 24
                     icon: "skip_next"
-                    visible: root.fromFolder && folder.count > 1
+                    visible: root.usePicks ? root.picks.length > 1 : root.fromFolder && folder.count > 1
                     onClicked: root.next()
+                }
+                Key {
+                    t: root.t
+                    keyHeight: 24
+                    icon: "edit"
+                    tip: "Caption for this one"
+                    visible: root.canCaption
+                    onClicked: root.editingCap = true
+                }
+                Key {
+                    t: root.t
+                    keyHeight: 24
+                    icon: "grid_view"
+                    tip: "Choose which ones"
+                    on: root.usePicks
+                    visible: root.fromFolder && folder.count > 0
+                    onClicked: root.picking = true
+                }
+            }
+
+            // ----- the picker: the folder's pictures, tick the ones to show
+            Rectangle {
+                id: picker
+                anchors.fill: parent
+                visible: root.picking
+                color: root.t.pSurface
+
+                Row {
+                    id: pickHead
+                    x: 8
+                    y: 8
+                    width: parent.width - 16
+                    spacing: 6
+                    Text {
+                        width: parent.width - allKey.width - doneKey.width - 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        elide: Text.ElideRight
+                        text: root.usePicks ? root.picks.length + " chosen" : "Any of them"
+                        color: root.t.pInk
+                        font.family: root.t.fontFamily
+                        font.pixelSize: 13
+                        font.weight: Font.ExtraBold
+                        font.styleName: root.t.fontStyleBold
+                    }
+                    Key {
+                        id: allKey
+                        t: root.t
+                        keyHeight: 24
+                        label: "All"
+                        tip: "Show any of them again"
+                        visible: root.usePicks
+                        onClicked: root.host.setSetting("picks", "")
+                    }
+                    Key {
+                        id: doneKey
+                        t: root.t
+                        keyHeight: 24
+                        label: "Done"
+                        on: true
+                        onClicked: root.picking = false
+                    }
+                }
+
+                GridView {
+                    id: grid
+                    anchors.fill: parent
+                    anchors.topMargin: pickHead.height + 16
+                    anchors.margins: 8
+                    clip: true
+                    readonly property int cols: Math.max(2, Math.floor(width / 80))
+                    cellWidth: width / grid.cols
+                    cellHeight: grid.cellWidth
+                    model: root.picking ? folder : null
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    delegate: Item {
+                        id: cell
+                        required property string filePath
+                        required property string fileName
+                        readonly property bool chosen: root.picks.indexOf(cell.filePath) >= 0
+                        width: grid.cellWidth
+                        height: grid.cellHeight
+
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.margins: 3
+                            radius: 8
+                            color: root.t.pSurfaceDivider
+                            border.width: cell.chosen ? 3 : 1
+                            border.color: cell.chosen ? root.t.accentCyan : root.t.colBorder
+                            clip: true
+
+                            Image {
+                                anchors.fill: parent
+                                anchors.margins: parent.border.width
+                                source: "file://" + cell.filePath
+                                sourceSize.width: 160
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                opacity: root.usePicks && !cell.chosen ? 0.55 : 1
+                            }
+
+                            // the tick
+                            Rectangle {
+                                visible: cell.chosen
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: 4
+                                width: 20
+                                height: 20
+                                radius: 10
+                                color: root.t.accentCyan
+                                border.width: 2
+                                border.color: root.t.colBorder
+                                Icon {
+                                    anchors.centerIn: parent
+                                    t: root.t
+                                    name: "check"
+                                    size: 13
+                                    color: root.t.colBorder
+                                }
+                            }
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.host.setSetting("picks", GF.togglePick(root.s.picks, cell.filePath))
+                        }
+                    }
                 }
             }
         }
 
+        // editing this picture's own caption: Enter saves, Esc cancels, clicking away saves
+        Rectangle {
+            visible: root.editingCap
+            x: picBox.x
+            y: picBox.y + picBox.height + 6
+            width: picBox.width
+            height: 26
+            radius: 6
+            color: root.t.pSurfaceDivider
+            border.width: 2
+            border.color: root.t.accentCyan
+
+            TextInput {
+                id: capInput
+                anchors.fill: parent
+                anchors.leftMargin: 8
+                anchors.rightMargin: 8
+                verticalAlignment: TextInput.AlignVCenter
+                horizontalAlignment: TextInput.AlignHCenter
+                clip: true
+                maximumLength: 80
+                color: root.t.pInk
+                selectionColor: root.t.accentCyan
+                font.family: root.t.fontFamily
+                font.pixelSize: 15
+                font.weight: Font.ExtraBold
+                font.styleName: root.t.fontStyleBold
+                onAccepted: root.saveCaption(text)
+                Keys.onEscapePressed: root.editingCap = false
+                onActiveFocusChanged: if (!activeFocus && root.editingCap && focusArm.armed) root.saveCaption(text)
+
+                Text {
+                    anchors.centerIn: parent
+                    visible: capInput.text === ""
+                    text: "Caption…"
+                    color: root.t.pInkSub
+                    font: capInput.font
+                }
+            }
+        }
+
+        // The keyboard arrives a moment after host.keyboard turns on: focus then, and only
+        // count losing focus as "clicked away" once it was had.
+        Timer {
+            id: focusArm
+            property bool armed: false
+            interval: 80
+            running: root.editingCap
+            onTriggered: { capInput.forceActiveFocus(); armed = true }
+        }
+        Connections {
+            target: root
+            function onEditingCapChanged() {
+                focusArm.armed = false
+                if (root.editingCap)
+                    capInput.text = root.ownCap
+            }
+            function onCurrentChanged() { root.editingCap = false }
+        }
+
         // the polaroid's caption
         Text {
-            visible: root.look === "polaroid" && root.cap !== ""
+            visible: root.look === "polaroid" && root.cap !== "" && !root.editingCap
             x: picBox.x
             y: picBox.y + picBox.height + 8
             width: picBox.width

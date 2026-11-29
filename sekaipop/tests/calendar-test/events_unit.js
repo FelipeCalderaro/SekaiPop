@@ -6,7 +6,7 @@
 const fs = require("fs"), assert = require("assert")
 const locate = require("../lib/locate.js")
 const src = fs.readFileSync(locate("modules/common/functions/EventMath.js"), "utf8").replace(".pragma library", "")
-const E = new Function(src + "; return { clean, parseAll, parseDate, normalizeTime, timeText, newId, compare, sorted, byDay, diffTo, dueState, countdown, upcoming, monthSummary, dayMarks, changed, keyOf, MAX_EVENTS }")()
+const E = new Function(src + "; return { clean, parseAll, parseDate, normalizeTime, timeText, newId, compare, sorted, byDay, diffTo, dueState, countdown, upcoming, monthSummary, dayMarks, changed, keyOf, MAX_EVENTS, dueReminders, startMs }")()
 
 const today = new Date(2026, 9, 13)   // Tuesday 13 Oct 2026
 const ev = (o) => Object.assign({ id: "x", title: "T", date: "2026-10-13", time: "", note: "", color: 0, kind: "event", done: false }, o)
@@ -192,4 +192,25 @@ for (const f of ["calendarcard-state.sh"]) {
     assert.ok(/save\)/.test(sh) && /load\)/.test(sh), f + " has save and load")
 }
 console.log("ok  wiring: shell, Edit Desktop, widget and service line up")
+// reminders: the event's own, else the default; once each; all-day at a fixed hour
+{
+    const at = (h, m) => new Date(2026, 9, 13, h, m).getTime()
+    const timed = ev({ title: "Rehearsal", time: "14:00" })
+    const own = ev({ title: "Call", time: "14:00", remind: [10, 60] })
+    const allDay = ev({ title: "Birthday" })
+    const due = (now, list, fired) => E.dueReminders(list, now, 30, 9, fired || {}).map(r => r.ev.title + "@" + r.minutes)
+    assert.strictEqual(E.startMs(timed), at(14, 0))
+    assert.deepStrictEqual(due(at(13, 29), [timed]), [], "not before 30 min")
+    assert.deepStrictEqual(due(at(13, 30), [timed]), ["Rehearsal@30"])
+    assert.deepStrictEqual(due(at(13, 50), [timed]), ["Rehearsal@30"], "a late check (after suspend) still says it")
+    assert.deepStrictEqual(due(at(14, 0), [timed]), [], "not once it has started")
+    assert.deepStrictEqual(due(at(13, 30), [timed], { "2026-10-13|14:00|Rehearsal|30": true }), [], "said once")
+    assert.deepStrictEqual(due(at(13, 0), [own]), ["Call@60"], "its own reminders, not the default")
+    assert.deepStrictEqual(due(at(13, 55), [own]), ["Call@10", "Call@60"])
+    assert.deepStrictEqual(due(at(8, 59), [allDay]), [])
+    assert.deepStrictEqual(due(at(9, 0), [allDay]), ["Birthday@-540"], "all-day: 09:00 that day")
+    assert.deepStrictEqual(due(at(13, 30), [ev({ title: "D", time: "14:00", kind: "deadline", done: true })]), [], "a ticked deadline is quiet")
+    assert.deepStrictEqual(E.clean({ title: "a", date: "2026-10-13", remind: [10, "60", 10, 1e9] }).remind, [10, 60])
+}
+console.log("ok  reminders: own or default, once each, all-day at 09:00")
 console.log("\nall calendar checks passed")

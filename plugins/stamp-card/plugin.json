@@ -1,0 +1,19 @@
+{
+    "id": "stamp-card",
+    "name": "Stamp Card",
+    "version": "1.0.0",
+    "api": 1,
+    "description": "A login-bonus stamp card: each day you use the desktop stamps a slot, and a full card unlocks a new stamp.",
+    "icon": "approval",
+    "settings": {
+        "size": 7,
+        "title": "Login bonus",
+        "stamps": ""
+    },
+    "settingsInfo": {
+        "size": { "label": "Stamps per card", "min": 5, "max": 10, "unit": "stamps", "group": "Card" },
+        "title": { "label": "Title", "description": "The tag over the card.", "group": "Card" },
+        "stamps": { "label": "Stamped days", "description": "Filled in by itself, one date per stamp. Clear it to start over.", "group": "Record" }
+    },
+    "groups": ["Card", "Record"]
+}

@@ -372,7 +372,8 @@ PanelWindow {
         files: { label: "Files", icon: "folder" },
         clipboard: { label: "Clipboard", icon: "content_paste" },
         shelf: { label: "Shelf", icon: "inventory_2" },
-        timer: { label: "Timer", icon: "timer" }
+        timer: { label: "Timer", icon: "timer" },
+        layouts: { label: "Layouts", icon: "dashboard" }
     })
 
     // Pinned items, in the order they are saved (which is the order they stand in).
@@ -942,7 +943,7 @@ PanelWindow {
     property real menuAnchorX: 0
     property real menuAnchorY: 0
 
-    // The tool card that is open ("clipboard" | "shelf" | "timer" | "files" | "").
+    // The tool card that is open ("clipboard" | "shelf" | "timer" | "files" | "layouts" | "").
     property string toolOpen: ""
     property real toolAnchorX: 0
     property real toolAnchorY: 0
@@ -1263,7 +1264,7 @@ PanelWindow {
         const r = dockWindow.rowItems[idx]
         if (!r)
             return
-        if (r.kind === "tool" && (r.tool === "clipboard" || r.tool === "shelf" || r.tool === "timer"
+        if (r.kind === "tool" && (r.tool === "clipboard" || r.tool === "shelf" || r.tool === "timer" || r.tool === "layouts"
                                   || (r.tool === "files" && FilesStackService.stackOn))) {
             dockWindow.toggleTool(idx, r.tool)
             return
@@ -1464,7 +1465,12 @@ PanelWindow {
                           || dockWindow.toolOpen === "files" || dockWindow.toolOpen === "shelf") ? WlrLayer.Top : WlrLayer.Bottom
     WlrLayershell.namespace: "sekaipop-dock"
     // Rename and custom timer fields need typing; the Files stack listens for Esc / Backspace.
+    // (The Clipboard receipt: arrows pick a line, Enter tears it off, Delete removes it, Esc closes.)
+    // (Layouts' name field and the Clipboard's keys too.) OnDemand, never Exclusive: an Exclusive
+    // layer makes Hyprland clear the focus grab below, which closed the card the moment it opened.
+    // With the grab on, OnDemand gets the typing even while a window had the focus.
     WlrLayershell.keyboardFocus: (dockWindow.folderOpen || dockWindow.toolOpen === "files"
+        || dockWindow.toolOpen === "clipboard" || dockWindow.toolOpen === "layouts"
         || (dockWindow.toolOpen === "timer" && timerCard.tab === "timer"))
         ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
@@ -1691,7 +1697,8 @@ PanelWindow {
             : (shelfCard.visible ? shelfCard
             : (filesCard.visible ? filesCard
             : (timerCard.visible ? timerCard
-            : (mediaCard.visible ? mediaCard : null))))))
+            : (layoutsCard.visible ? layoutsCard
+            : (mediaCard.visible ? mediaCard : null)))))))
         readonly property bool none: card === null || dockWindow.editing
         x: none ? 0 : Math.max(0, Math.floor(card.maskX * dockWindow.uiScale))
         y: none ? 0 : Math.max(0, Math.floor(card.maskY * dockWindow.uiScale))
@@ -2197,6 +2204,17 @@ PanelWindow {
                     open: dockWindow.toolOpen === "timer"
                 }
 
+                DockLayoutsCard {
+                    id: layoutsCard
+                    position: dockWindow.position
+                    dockPill: dockPill
+                    anchorX: dockWindow.toolAnchorX
+                    anchorY: dockWindow.toolAnchorY
+                    clearance: dockWindow.magLift
+                    open: dockWindow.toolOpen === "layouts"
+                    onCloseRequested: dockWindow.toolOpen = ""
+                }
+
                 // The media player.
                 DockMediaCard {
                     id: mediaCard
@@ -2608,6 +2626,7 @@ PanelWindow {
                     ringColorBottom: dockWindow.ringBottom(iconPill.on)
                     // Held down while you are in the app, and under a finger.
                     pressed: slot.pressedNow || slot.focused
+                    fingerDown: slot.pressedNow
 
                     // The icon is drawn ~25% oversized before the rounded mask crops it
                     // back down. Icon-theme assets carry wildly inconsistent amounts of
@@ -2730,6 +2749,7 @@ PanelWindow {
                     ringColorTop: dockWindow.ringTop(folderPill.on)
                     ringColorBottom: dockWindow.ringBottom(folderPill.on)
                     pressed: slot.pressedNow || slot.focused
+                    fingerDown: slot.pressedNow
 
                     Grid {
                         anchors.centerIn: parent
@@ -2805,6 +2825,7 @@ PanelWindow {
                     ringColorTop: dockWindow.ringTop(toolPill.on)
                     ringColorBottom: dockWindow.ringBottom(toolPill.on)
                     pressed: slot.pressedNow || dockWindow.toolOpen === toolPill.tool
+                    fingerDown: slot.pressedNow
 
                     // The fill: how far through the timer / pomodoro / stopwatch minute.
                     // Capsule: the key is a circle, so the fill is the part of that circle below

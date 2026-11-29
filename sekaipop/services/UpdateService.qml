@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.modules.common
+import "../modules/common/functions/ChangelogMath.js" as CM
 
 // What version this shell is, whether a newer one exists, and what changed.
 // The work is scripts/system/update-check.sh (a git checkout, an installed copy
@@ -252,7 +253,58 @@ Singleton {
 
     FileView {
         path: Quickshell.shellDir + "/CHANGELOG.md"
-        onLoaded: root.changelog = root.parseChangelog(text())
+        onLoaded: { root.changelog = root.parseChangelog(text()); root.reconcile() }
         onLoadFailed: root.changelog = []
+    }
+
+    // ===== what changed since you last looked =====
+    // The CHANGELOG entries you haven't seen ([{ section, text }]): after an update, a
+    // notification says so (its Open shows Settings > About) and About shows them on top until
+    // "Got it". The keys of the entries seen are kept in changelog-seen.json; a first install
+    // marks everything seen (ChangelogMath.js).
+    property var freshItems: []
+    property var seenKeys: null       // null = never looked (or not read yet)
+    property bool seenRead: false
+    property bool announcedFresh: false
+    readonly property string seenPath: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/sekaipop/changelog-seen.json"
+
+    function reconcile() {
+        if (!root.seenRead || root.changelog.length === 0)
+            return
+        if (root.seenKeys === null) {
+            root.markSeen()
+            return
+        }
+        root.freshItems = CM.fresh(root.changelog, root.seenKeys)
+        if (root.freshItems.length > 0 && !root.announcedFresh) {
+            root.announcedFresh = true
+            whatsNewNote.exec(["notify-send", "-a", "sekaipop", "-i", "material:new_releases",
+                "-A", "open=Open", "--wait", "SekaiPop was updated", CM.summary(root.freshItems)])
+        }
+    }
+    function markSeen() {
+        root.seenKeys = CM.allKeys(root.changelog)
+        root.freshItems = []
+        seenFile.setText(JSON.stringify(root.seenKeys))
+    }
+    // Settings > About, where the new entries are listed.
+    function showWhatsNew() {
+        SettingsService.set("settings.page", "about")
+        Quickshell.execDetached(["qs", "-c", "sekaipop", "ipc", "call", "settings", "show"])
+    }
+
+    FileView {
+        id: seenFile
+        path: root.seenPath
+        onLoaded: {
+            try { const j = JSON.parse(text()); root.seenKeys = Array.isArray(j) ? j : null } catch (e) { root.seenKeys = null }
+            root.seenRead = true
+            root.reconcile()
+        }
+        onLoadFailed: { root.seenKeys = null; root.seenRead = true; root.reconcile() }
+    }
+    Process {
+        id: whatsNewNote
+        stdout: StdioCollector { onStreamFinished: if (text.trim() === "open") root.showWhatsNew() }
     }
 }

@@ -65,14 +65,14 @@ Item {
     property bool active: false
 
     // ===== the phone itself =====
-    property real faceWidth: 1440
-    property real faceHeight: 760
-    property real cornerRadius: 92
+    property real faceWidth: PhoneMetrics.faceWidth
+    property real faceHeight: PhoneMetrics.faceHeight
+    property real cornerRadius: PhoneMetrics.cornerRadius
 
     // How thick the body is. The Quick Panel's is 92 on a phone 654 wide (14%
     // of its width); this phone is more than twice as wide, so the same chunky
     // look needs a bigger number than the width alone would suggest.
-    property real thickness: 135
+    property real thickness: PhoneMetrics.thickness
 
     // How it stands when it's up. 0 / 0 / 0 is dead flat (the side walls
     // disappear). These show the same amount of its right-hand wall (about
@@ -81,10 +81,10 @@ Item {
     // a signpost, so it turns less and the camera is further away
     // (`perspective`) to keep the near/far difference between its two ends
     // about the same as the Quick Panel's.
-    property real yaw: 24
-    property real pitch: 12
+    property real yaw: PhoneMetrics.yaw
+    property real pitch: PhoneMetrics.pitch
     property real roll: 0
-    property real perspective: 6000
+    property real perspective: PhoneMetrics.perspective
 
     // How it arrives on its own: it starts smaller (popFrom of its size) and
     // turned by these many degrees, and pops up to full size with an overshoot
@@ -423,6 +423,14 @@ Item {
                     }
                 }
             }
+        }
+
+        // The SIM tray at the phone's right edge (SimTray.qml); gives way to the Wallpapers.
+        SimTray {
+            phone: phone
+            mt: root.mt
+            opacity: 1 - root.contentK
+            visible: opacity > 0.001 && root.active
         }
     }
 }

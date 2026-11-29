@@ -675,6 +675,107 @@ SettingsPage {
                     : "Not synced yet"
             onActivated: CalendarCardService.sync()
         }
+
+        // ----- reminders -----
+        SettingToggle {
+            icon: "notifications_active"
+            label: "Event reminders"
+            detail: "A notification before each event: its own reminders from Google, or the default below"
+            checked: SettingsService.flag("calendar.notify")
+            onToggled: SettingsService.toggle("calendar.notify")
+        }
+
+        SettingSlider {
+            visible: SettingsService.flag("calendar.notify")
+            icon: "timer"
+            label: "Default reminder"
+            from: 5
+            to: 120
+            step: 5
+            suffix: " min before"
+            value: SettingsService.get("calendar.remindDefault")
+            onMoved: v => SettingsService.set("calendar.remindDefault", Math.round(v))
+        }
+
+        // ----- adding events to Google -----
+        // Your own OAuth client (Desktop app); the id and secret go to gcal-write.py on stdin.
+        SettingAction {
+            visible: CalendarCardService.googleOn
+            icon: "cloud_done"
+            label: "Adding events to " + CalendarCardService.googleEmail
+            detail: page.gArmed ? "Click again to disconnect"
+                  : CalendarCardService.googleError !== "" ? CalendarCardService.googleError
+                  : "Events you add on the card go to its main calendar · click to disconnect"
+            onActivated: {
+                if (page.gArmed) {
+                    page.gArmed = false
+                    CalendarCardService.forgetGoogle()
+                } else {
+                    page.gArmed = true
+                    gDisarm.restart()
+                }
+            }
+        }
+
+        Text {
+            visible: !CalendarCardService.googleOn
+            width: gcalCard.innerWidth
+            wrapMode: Text.WordWrap
+            text: "To have the events you add on the card show up in Google Calendar (and on your phone), connect an account. The links above can only read. In Google Cloud Console: enable the Google Calendar API, then Credentials > Create OAuth client ID > Desktop app, and paste its ID and secret here. Your browser opens to sign in."
+            color: mt.pInkSub
+            font.family: mt.fontFamily
+            font.pixelSize: 16
+        }
+
+        SettingText {
+            visible: !CalendarCardService.googleOn
+            label: "OAuth client ID"
+            value: page.gClientId
+            placeholder: "…apps.googleusercontent.com"
+            onEdited: text => page.gClientId = text
+            onSubmitted: text => page.gClientId = text
+            onCleared: page.gClientId = ""
+        }
+
+        SettingText {
+            visible: !CalendarCardService.googleOn
+            label: "Client secret"
+            value: page.gSecret
+            placeholder: "GOCSPX-…"
+            onEdited: text => page.gSecret = text
+            onSubmitted: text => page.gSecret = text
+            onCleared: page.gSecret = ""
+        }
+
+        SettingAction {
+            visible: !CalendarCardService.googleOn
+            icon: "login"
+            label: "Connect Google account"
+            busy: CalendarCardService.connecting
+            detail: CalendarCardService.connecting ? "Finish signing in in your browser..."
+                  : page.gNote !== "" ? page.gNote : "Opens your browser"
+            onActivated: {
+                page.gNote = ""
+                CalendarCardService.connectGoogle(page.gClientId, page.gSecret, err => {
+                    page.gNote = err
+                    if (err === "") {
+                        page.gClientId = ""
+                        page.gSecret = ""
+                    }
+                })
+            }
+        }
+    }
+
+    property string gClientId: ""
+    property string gSecret: ""
+    property string gNote: ""
+    property bool gArmed: false
+
+    Timer {
+        id: gDisarm
+        interval: 2800
+        onTriggered: page.gArmed = false
     }
 
     SectionCard {
@@ -923,8 +1024,80 @@ SettingsPage {
         }
     }
 
+    // The dock's Layouts tool (DockLayoutsCard.qml, LayoutService.qml, docs/LAYOUTS.md).
+    SectionCard {
+        title: "Layouts"
+
+        SettingChoice {
+            label: "Record takes"
+            sublabel: "What the dock's Layouts > Record saves: the windows on every workspace, or only the one you are on"
+            current: SettingsService.get("layout.workspaces")
+            options: [
+                { id: "all", label: "All workspaces", icon: "view_module" },
+                { id: "current", label: "This workspace", icon: "crop_square" }
+            ]
+            onPicked: id => SettingsService.set("layout.workspaces", id)
+        }
+
+        SettingChoice {
+            label: "Terminals come back"
+            sublabel: "Run: in their folder, running the command they had (a prompt is left when it ends). Folder: in their folder, nothing run. Plain: just the terminal"
+            current: SettingsService.get("layout.terminals")
+            options: [
+                { id: "run", label: "Run their command", icon: "play_arrow" },
+                { id: "folder", label: "In their folder", icon: "folder" },
+                { id: "plain", label: "Plain", icon: "terminal" }
+            ]
+            onPicked: id => SettingsService.set("layout.terminals", id)
+        }
+
+        SettingText {
+            visible: SettingsService.get("layout.terminals") === "run"
+            label: "Never run again"
+            sublabel: "Programs a restore never runs (the terminal only opens in its folder), separated by spaces"
+            value: SettingsService.get("layout.neverRun")
+            placeholder: "sudo rm dd"
+            onSubmitted: text => SettingsService.set("layout.neverRun", text.trim().replace(/\s+/g, " "))
+            onCleared: SettingsService.set("layout.neverRun", "")
+        }
+
+        SettingToggle {
+            icon: "move_up"
+            label: "Reuse open apps"
+            detail: SettingsService.flag("layout.reuseOpen") ? "An app already open is moved into place" : "OFF: every window is opened anew"
+            checked: SettingsService.flag("layout.reuseOpen")
+            onToggled: SettingsService.toggle("layout.reuseOpen")
+        }
+
+        SettingToggle {
+            icon: "picture_in_picture"
+            label: "Floating windows"
+            detail: SettingsService.flag("layout.floating") ? "Back where and how big they were" : "OFF: they open where the app puts them"
+            checked: SettingsService.flag("layout.floating")
+            onToggled: SettingsService.toggle("layout.floating")
+        }
+
+        SettingToggle {
+            icon: "apps"
+            label: "In the app launcher"
+            detail: SettingsService.flag("layout.launcher") ? "Each layout is \"Layout: NAME\" there" : "OFF: only on the dock"
+            checked: SettingsService.flag("layout.launcher")
+            onToggled: SettingsService.toggle("layout.launcher")
+        }
+    }
+
     SectionCard {
         title: "Dock tools"
+
+        // The Clipboard card is a receipt printer (DockClipboardCard.qml): this drops the dock
+        // card behind it, so only the printer and its paper float over the desktop.
+        SettingToggle {
+            icon: "receipt_long"
+            label: "Receipt without a card"
+            detail: SettingsService.flag("dock.clipBare") ? "Just the printer and its paper" : "OFF: on the dock's card"
+            checked: SettingsService.flag("dock.clipBare")
+            onToggled: SettingsService.toggle("dock.clipBare")
+        }
 
         SettingToggle {
             icon: "search"

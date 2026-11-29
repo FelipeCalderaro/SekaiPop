@@ -26,8 +26,12 @@ import "../modules/common/functions/Framing.js" as FR
 // What a preset holds:
 //   settings    the Settings Panel's switches and numbers (SettingsService)
 //               except the ones listed in `keepExact` / `keepPrefix` below
-//   theme       the colour group and Light / Dark / Darker
-//   bar         style, edge, and the left / centre / right arrangement
+//   theme       the colour group and Light / Dark / Darker, and the Palette tool's five
+//               colours when the group is "custom" (an older preset without them wears
+//               the custom palette you have now)
+//   bar         style, edge, the left / centre / right arrangement, and each monitor's
+//               own bar (`bar.screens`: hidden / edge / wrap; an older preset without it
+//               leaves yours alone)
 //   widgets     every desktop widget listed in PresetWidgets.qml (clock, user card, weather, to-do,
 //               visualizer, calendar card, palette card, sticky notes, image frames): on or off,
 //               where they sit, and their looks (the to-do TASKS, the calendar's events and the
@@ -136,8 +140,9 @@ Singleton {
     readonly property var keepExact: [
         "time.use24h",
         "pictures.framing",    // belongs to each picture: the `images` part carries it (imageEntry)
-        "bar.screens",         // per-monitor bar (hidden / edge / wrap): keyed by this machine's output names
+        "bar.screens",         // per-monitor bar: the `bar` part carries it (so an older preset can't reset it)
         "notify.on",           // do-not-disturb is the person's, not the look's
+        "steam.notify",        // so is the Steam bridge (it opens Steam's debugging port)
         "notify.quietFullscreen", // so is "quiet while a window is fullscreen"
         "battery.alerts",      // and whether the low-battery warnings are on
         "weather.fahrenheit",
@@ -337,6 +342,15 @@ Singleton {
             SettingsService.set("lock.style", l.style)
     }
 
+    // The colour group and mode, plus the Palette tool's five colours when the group is
+    // "custom": the id alone would wear whatever palette was applied last.
+    function themePart() {
+        const t = { group: ThemeService.current, mode: ThemeService.mode }
+        if (t.group === "custom" && ThemeService.customColors)
+            t.colors = ThemeService.customColors.slice()
+        return t
+    }
+
     function capture() {
         const settings = {}
         for (const k of Object.keys(SettingsService.values).sort()) {
@@ -346,14 +360,16 @@ Singleton {
 
         const out = {
             settings: settings,
-            theme: { group: ThemeService.current, mode: ThemeService.mode },
+            theme: root.themePart(),
             phone: root.phonePart(),
             overview: root.overviewPart(),
             lock: root.lockPart(),
             bar: {
                 style: BarStyleService.style,
                 position: BarPositionService.position,
-                layout: JSON.parse(JSON.stringify(BarLayoutService.payload()))
+                layout: JSON.parse(JSON.stringify(BarLayoutService.payload())),
+                // Each monitor's own bar (hidden / edge / wrap), the `bar.screens` setting.
+                screens: SettingsService.get("bar.screens")
             },
             widgets: PP.capture(PresetWidgets.all)
         }
@@ -480,6 +496,14 @@ Singleton {
         // preset could not have held keeps the widget's own value.
         if (c.widgets && typeof c.widgets === "object")
             c.widgets = PP.digestWidgets(PresetWidgets.all, c.widgets)
+        // Parts an older preset lacks and so leaves alone compare as what you have now.
+        if (c.theme && typeof c.theme === "object" && c.theme.group === "custom" && c.theme.colors === undefined) {
+            const colors = root.themePart().colors
+            if (colors)
+                c.theme = Object.assign({}, c.theme, { colors: colors })
+        }
+        if (c.bar && typeof c.bar === "object" && c.bar.screens === undefined)
+            c.bar = Object.assign({}, c.bar, { screens: SettingsService.get("bar.screens") })
         return root.stable(c)
     }
 
@@ -1136,7 +1160,11 @@ Singleton {
 
         // 2. Colours.
         if (d.theme) {
-            if (typeof d.theme.group === "string")
+            // applyPalette() also switches to "custom"; an older preset without colours
+            // wears the custom palette you have now.
+            const worn = d.theme.group === "custom" && d.theme.colors
+                && ThemeService.applyPalette(d.theme.colors)
+            if (!worn && typeof d.theme.group === "string")
                 ThemeService.setTheme(d.theme.group)
             if (d.theme.mode === "light" || d.theme.mode === "dark" || d.theme.mode === "darker")
                 ThemeService.setModeAndSystem(d.theme.mode)
@@ -1150,6 +1178,9 @@ Singleton {
                 BarPositionService.setPosition(d.bar.position)
             if (d.bar.layout && typeof d.bar.layout === "object")
                 BarLayoutService.applyPayload(d.bar.layout)
+            // An older preset without it leaves each monitor's bar alone.
+            if (typeof d.bar.screens === "string")
+                SettingsService.set("bar.screens", d.bar.screens)
         }
 
         // 3b. The sticky notes: this preset's own come back (before the widgets, so the

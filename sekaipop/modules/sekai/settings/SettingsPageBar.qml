@@ -232,6 +232,24 @@ SettingsPage {
             value: SettingsService.get("bar.workspaceCount")
             onMoved: v => SettingsService.set("bar.workspaceCount", Math.round(v))
         }
+
+        SettingToggle {
+            visible: SettingsService.flag("bar.workspaces")
+            icon: "palette"
+            label: "Unit colours"
+            detail: "The active workspace in its unit's colour"
+            checked: SettingsService.flag("bar.unitColors")
+            onToggled: SettingsService.toggle("bar.unitColors")
+        }
+
+        SettingToggle {
+            visible: SettingsService.flag("bar.workspaces")
+            icon: "music_note"
+            label: "Bounce to the beat"
+            detail: "While music plays (cava)"
+            checked: SettingsService.flag("bar.workspaceBeat")
+            onToggled: SettingsService.toggle("bar.workspaceBeat")
+        }
     }
 
     SectionCard {

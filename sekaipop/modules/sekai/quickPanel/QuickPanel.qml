@@ -1708,8 +1708,9 @@ Scope {
     // phone closed itself. Without the grab the phone just works over the board (it is
     // drawn above it, see `coverCheat`); the board's own click-away still closes the
     // board, and the grab comes back when the board is gone.
+    // (Nor while the SIM tray's save / open dialog is up: a click in it is not a click away.)
     readonly property bool grabWanted: (open || settingsOpen) && win.shown && !PanelImages.busy
-                                       && !root.useCatcher && !root.coverCheat
+                                       && !SimCardService.busy && !root.useCatcher && !root.coverCheat
 
     onGrabWantedChanged: {
         if (grabWanted) {
@@ -2301,6 +2302,10 @@ Scope {
             return Math.max(0.3, Math.min(fit, cap))
         }
 
+        // Shared with the other landscape phones (the password phone): same body, same scale.
+        Binding { target: PhoneMetrics; property: "settingsFit"; value: win.sFit }
+        Binding { target: PhoneMetrics; property: "screenName"; value: root.targetScreen ? root.targetScreen.name : "" }
+
         // How far the phone reaches during the turn: `u` up from the window's
         // bottom edge, `halfW` sideways from the middle of the monitor. Found
         // by walking the whole turn (FlipMath.js, a little before its start and
@@ -2405,6 +2410,8 @@ Scope {
         Item {
             id: stage
             anchors.fill: parent
+            // the phone and its Power rail: no click sounds (UiSounds.onPhone)
+            readonly property bool phoneScreen: true
 
             // How far (px) the phone sits below its resting spot: 0 at
             // rest, hiddenLift once it's completely off the screen edge,
@@ -2429,6 +2436,23 @@ Scope {
 
             // On its way (or about to be: flipPrep).
             readonly property bool flipping: flipPrep.running || flipAnim.running
+
+            // ===== the lean toward the pointer (quick.lookTilt, quick.glare) =====
+            // While the phone is up and still, it turns a few degrees toward the pointer over it
+            // and the glare on its glass slides the other way. Hover only reaches this window
+            // over the phone itself, so it lets go as the pointer leaves.
+            readonly property real lookDeg: root.flat2d ? 0 : Math.max(0, Math.min(5, SettingsService.get("quick.lookTilt")))
+            readonly property bool glareOn: SettingsService.flag("quick.glare") && !root.flat2d
+            readonly property bool lookOn: win.shown && flip === 0 && !flipping && !enterAnim.running && !exitAnim.running
+            readonly property real lookHalfW: Math.max(1, phone.faceWidth * win.fit / 2)
+            readonly property real lookHalfH: Math.max(1, phone.faceHeight * win.fit / 2)
+            property real lookX: lookOn && lookHover.hovered
+                ? Math.max(-1, Math.min(1, (lookHover.point.position.x - faceMidX) / lookHalfW)) : 0
+            property real lookY: lookOn && lookHover.hovered
+                ? Math.max(-1, Math.min(1, (lookHover.point.position.y - faceMidY) / lookHalfH)) : 0
+            Behavior on lookX { SmoothedAnimation { velocity: 2.5 } }
+            Behavior on lookY { SmoothedAnimation { velocity: 2.5 } }
+            HoverHandler { id: lookHover; enabled: stage.lookDeg > 0 || stage.glareOn }
 
             // The Quick Panel's phone takes the mouse (and the click-away's
             // eyes) unless the Settings have settled in its place.
@@ -2726,7 +2750,13 @@ Scope {
                     // Wallpapers land facing straight on, the Settings in their tilt; the
                     // two bodies stay the same picture the whole way round.)
                     pitchOffset: stage.tilt * root.tiltPitch + (sstage.pitchEnd - phone.pitch) * stage.flip + stage.wob * 0.5
+                                 + stage.lookY * stage.lookDeg * 0.6
                     yawOffset: stage.tilt * root.tiltYaw + (sstage.yawEnd - phone.yaw) * stage.flip
+                               + stage.lookX * stage.lookDeg
+                    // ponytail: the glare lives inside the face's layer, so sliding it redraws that layer;
+                    // only while the pointer moves. Move it to its own plane if that ever shows in a profile.
+                    glare: stage.glareOn ? stage.quickAlpha : 0
+                    glareShift: stage.lookX
 
                     // ...but the window has to leave room for how far
                     // that turns it out to the sides.
@@ -2808,6 +2838,8 @@ Scope {
                         warpConnecting: root.source.warpConnecting
                         warpInstalled: root.source.warpInstalled
                         keyboardOn: root.source.keyboardOn
+                        keystrokesOn: KeystrokeService.on
+                        keystrokesError: KeystrokeService.error
                         powerProfileName: root.source.powerProfileName
                         musicListening: root.source.musicListening
                         antiFlashbangOn: root.source.antiFlashbangOn
@@ -2862,6 +2894,8 @@ Scope {
                         onEasyEffectsToggled: root.source.toggleEasyEffects()
                         onWarpToggled: root.source.toggleWarp()
                         onKeyboardToggled: root.source.toggleKeyboard()
+                        onKeystrokesToggled: KeystrokeService.toggle()
+                        onKeystrokesSetupRequested: KeystrokeService.toggleSetup()
                         onPowerProfileCycled: root.source.cyclePowerProfile()
                         onMusicRecognitionToggled: root.source.toggleMusicRecognition()
                         onAntiFlashbangToggled: root.source.toggleAntiFlashbang()

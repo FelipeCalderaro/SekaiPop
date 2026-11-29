@@ -12,8 +12,9 @@ import QtQuick
 // (issue #72). A window that maps as None and only turns OnDemand under the pointer
 // never takes it uninvited.
 //
-// Put one last in the window (on top, so nothing above takes the pointer from it; a
-// HoverHandler is passive, so clicks still go through) and use `wanted`:
+// Put one in the window and use `wanted`. It takes no room: its HoverHandler watches the
+// window's root item itself. (It used to be an item over the whole window, and that overlay
+// took the hover from everything under it: no task row on the To-Do lit up or showed its keys.)
 //
 //   WlrLayershell.keyboardFocus: keys.wanted ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 //   KeysOnPoint { id: keys }
@@ -22,9 +23,8 @@ Item {
 
     readonly property bool wanted: hover.hovered || root.Window.active
 
-    anchors.fill: parent
-
     HoverHandler {
         id: hover
+        parent: root.parent
     }
 }

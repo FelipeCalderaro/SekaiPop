@@ -144,6 +144,41 @@ QtObject {
         })
     }
 
+    // ===== desktop presets (PluginService.presetEntries) =====
+    // What a preset holds: on / off and spot, plus the manifest's `presetSettings` under `look`
+    // (only when it declares some, so other plugins' parts stay as they were).
+    function presetPart() {
+        const p = JSON.parse(root.snapshot())
+        delete p.settings
+        const keys = root.plugin.presetSettings || []
+        if (keys.length > 0) {
+            p.look = {}
+            for (const k of keys)
+                p.look[k] = root.settings[k]
+        }
+        return p
+    }
+
+    // A preset's part back on: the spot and on / off as restore() takes them, then the look
+    // settings it holds (fillBefore has already given an older preset the manifest defaults).
+    function wearPresetPart(part) {
+        const merged = JSON.parse(root.snapshot())
+        for (const k in part)
+            if (k !== "settings" && k !== "look")
+                merged[k] = part[k]
+        root.restore(JSON.stringify(merged))
+        if (part.look && typeof part.look === "object") {
+            const s = Object.assign({}, root.settings)
+            for (const k of root.plugin.presetSettings || []) {
+                const v = k in part.look ? PM.coerce(root.plugin.settings[k], part.look[k]) : undefined
+                if (v !== undefined)
+                    s[k] = v
+            }
+            root.settings = s
+        }
+        root.persist()
+    }
+
     function restore(text) {
         const s = PM.readState(text, root.plugin.settings)
         root.posX = s.x

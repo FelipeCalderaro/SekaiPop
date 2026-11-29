@@ -296,4 +296,20 @@ for (const gone of ["laterWidgets", "widgetSkip", "restoreWidget", "laterWidgetN
     assert.ok(!svc.includes(gone), "DesktopPresetService still has its own " + gone + " (the registry owns it now)")
 assert.ok(svc.includes('import "../modules/common/functions/PresetParts.js" as PP'))
 
+// A plugin that carries settings (`presetSettings`, PluginService.presetEntries): an older preset
+// without `look` compares (and wears) as the manifest defaults, so it keeps its tick while nothing is picked.
+{
+    let now = { shown: true, x: 10, y: 20, look: { picks: "" } }
+    const st = { shown: true, setShown: v => { now.shown = v }, snapshot: () => "{}", restore: () => {}, persist: () => {} }
+    const entry = { id: "plugin:gif", service: st, skip: ["settings"], before: { look: { picks: "" } },
+                    capture: () => now, wear: part => { now = Object.assign({}, now, part) } }
+    const old = { shown: true, x: 10, y: 20 }
+    assert.deepStrictEqual(PP.digestWidgets([entry], { "plugin:gif": old })["plugin:gif"], PP.capture([entry])["plugin:gif"], "old preset still matches")
+    now.look = { picks: "/a.gif" }
+    assert.notDeepStrictEqual(PP.digestWidgets([entry], { "plugin:gif": old })["plugin:gif"], PP.capture([entry])["plugin:gif"], "but not once something is picked")
+    PP.wear([entry], { "plugin:gif": old }, {})
+    assert.deepStrictEqual(now.look, { picks: "" }, "wearing it clears the picks")
+    PP.wear([entry], { "plugin:gif": { shown: true, x: 10, y: 20, look: { picks: "/b.gif" } } }, {})
+    assert.deepStrictEqual(now.look, { picks: "/b.gif" }, "a newer preset wears its picks")
+}
 console.log("registry_unit: all checks passed")

@@ -196,8 +196,8 @@ assert.deepStrictEqual(named, list.entries.map(e => e.repo).sort(), "the README 
 const read = f => fs.readFileSync(require("../lib/locate")(f), "utf8")
 const about = read("modules/sekai/settings/SettingsPageAbout.qml")
 assert.ok(/SettingsPluginsUpdate \{/.test(about) && /SettingsGetPlugins \{/.test(about), "About / Update carries Plugins and Get plugins")
-assert.ok(about.indexOf("SettingsPluginsUpdate {") > about.indexOf('title: "Update"') && about.indexOf("SettingsGetPlugins {") < about.indexOf('title: "What\'s new"'),
-    "...between the shell's own Update and What's new")
+assert.ok(about.indexOf("SettingsPluginsUpdate {") > about.indexOf('title: "Update"') && about.indexOf("SettingsGetPlugins {") < about.indexOf('title: "Changelog"'),
+    "...between the shell's own Update and the changelog")
 const svc = read("services/PluginService.qml")
 const doc = fs.readFileSync(path.join(root, "docs", "PLUGIN-INSTALL.md"), "utf8")
 for (const cmd of ["install", "check", "update", "goback", "pin", "remove", "restore", "open"]) {

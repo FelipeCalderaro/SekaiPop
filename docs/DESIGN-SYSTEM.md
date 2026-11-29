@@ -348,7 +348,7 @@ show.
 | Piece | File | What |
 | --- | --- | --- |
 | Halftone | `DotField.qml` | Rows of dots shrinking from one corner (`corner: tl/tr/bl/br`, spacing 14–20, max radius ~3.4) |
-| Stage light | inside `SekaiPlate.qml` | Two slanted translucent bands across a plate |
+| Stage light | inside `SekaiPlate.qml` | Two slanted translucent bands across a plate. They follow the time of day (`StageLight.qml`): `x: w * (0.56 + StageLight.shift)`, `skew: base + StageLight.skew`, `color: StageLight.band(alpha)`; a new plate with bands should read the same three |
 | Slant | `Slant.qml` | A leaning rounded rectangle (`skew` 0.2 of height); put text *next to* it, not inside |
 | Section tab | `SectionTab.qml` | Slanted `chipFill` tab, radius 8, with a diamond (`accentMint` in dark, `colBorder` in light) |
 | Sticker text | `StickerText.qml` | Text with an outline (≥ 2.5 or 8.5 % of size), a white ring (`whiteLine`), fill, and the outline repeated down-right as a hard shadow |
@@ -472,6 +472,7 @@ show.
 | **Auto-hide** | Slides off its edge past its own shadow, back while the pointer touches the 3 px edge strip, a popup is open, in Edit Desktop, or for 2 s on `ipc call bar peek`. |
 | **Wrapping** | A flat bar too narrow for its modules grows a row (after 250 ms of stable need) and loses it only with 32 px to spare, so it never flickers. |
 | **Quick Panel** | The phone bounces up from the bottom edge; a new notification makes it rise only far enough to show it; Settings rotates the same phone into landscape. |
+| **Landscape phone on its own** | Rises standing from the bottom edge and turns onto its side as it lands; away, the reverse at half the length. No scrim; a click beside it closes it (11.4). |
 | **Wallpaper** | Shader transitions in theme colours: Ring, Iris, Star (it spins), Blocks, Flash, Fade, Random. The bands cover the desktop, then reveal the new picture. The same transition plays into and out of the lockscreen. |
 | **Edit Desktop** | The whole desktop shrinks into a card (`EditStage`) inside a full-screen editor built from the same blocks. |
 | **Things turning on / off** | Widgets pop up when switched on and are swallowed when switched off. |
@@ -533,6 +534,66 @@ bare console), Discord, Resources, Util flyout, plugin popups.
 | `SectionCard` | `sekai/settings/` | Card holding a `Flow` of tiles; radius 30, 3 px outline, shadow in `pLineShadow` |
 | Dock | `sekai/dock/` | Housing + keys; styles mirror the bar's (Capsule keys are `flat`, Transparent are `bare`) |
 | Edit Desktop | `sekai/editMode/` | Full-screen editor of blocks: shelf tabs Widgets, Bar, Dock, Views, Theme, Presets |
+
+### 11.4 The landscape phone
+
+The Settings and the Wallpapers phone, the password phone (polkit, sudo / ssh askpass, browser
+fill) and the vault (Super + Shift + P) are **one device**: the Quick Panel's phone turned on its
+side. Anything new that wants a big screen of its own is drawn as this phone too, and follows
+every rule below, so it looks and behaves like the ones already there.
+
+**The body.** One set of numbers, `services/PhoneMetrics.qml` (never repeat them in a file):
+
+| What | Value | Notes |
+| --- | --- | --- |
+| Face | 1440 × 760 design px | A screen designed smaller (the password prompt, 1180 × 620) keeps the same scale, so it is a smaller phone with the same size keys |
+| Corner radius / thickness | 92 / 135 | |
+| Pose | yaw 24°, pitch 12°, roll 0, perspective 6000 | 2D (`Theme.quickFlat`): yaw / pitch 0, `flat`, `plain` rim and notch, straight to the pixels |
+| Notch / camera | on the **left** edge | content starts at x ≥ 112 so nothing sits under it |
+
+**The scale.** The Settings phone's own: `PhoneMetrics.settingsFit`, which QuickPanel.qml publishes
+(`win.sFit`: the Quick Panel's scale, so a pill is the same size on the portrait and the landscape
+phone, capped so the tilted body, about 1.25 × its face, fits the monitor with 12 px to spare).
+Never size a phone from the window (`width * 0.7`): it comes out bigger than the Settings phone.
+`renderScale` is `fit × devicePixelRatio`.
+
+**Coming up and going away.** Out of the Quick Panel: the flip (`FlipMath.js`, 9.2 *phone flip*).
+On its own (a keybind, a prompt): it rises from the bottom edge standing upright, like the Quick
+Panel, and turns onto its side as it lands (rise 520 ms OutBack 0.9; turn 560 ms OutBack 1.25,
+90 ms behind); away, the reverse, about half as long (240 / 280 ms InCubic). Its window stays up
+for that exit (`PasswordService.shown`), never vanishing in place.
+
+**Around it.** Nothing: **no scrim, no dimming**. The desktop stays as it is, as it does behind
+the Quick Panel and the Settings. A click beside the phone closes it (cancels what it asked) and is
+used up (docs/PHONE-CLICK-AWAY.md); Escape closes it (or first clears a search / leaves a sub-step);
+the window takes the keyboard only while the phone is up.
+
+**The screen.** In the face's own coordinates, 0..1440 × 0..760:
+
+- Background: `SekaiBackdrop` in a screen-shaped layer cropped to the glass (`screenInset`, radius
+  `cornerRadius - screenInset`), drawn at 2 × `renderScale`; content sits on top of it.
+- Margins: left 112 (the notch), right 92, top 54, bottom 64.
+- **Header row** (y 54): a `StickerText` title word (44-46 px: VAULT, ADMIN, FILL...) with the name and
+  a status line beside it; a search or field `Pill` (58 tall, ring 5, radius 22) in the middle;
+  round keys at the right end (lock, close: 54 square blocks).
+- **Body** from y ≈ 150: columns, each a column of blocks. Lists are *slips*: `Pill`s 46-64 tall,
+  ring 3-4, radius 14-16; the picked one wears the accent gradient (mint → cyan) with `colBorder`
+  ink, the others `pSurface` with `pSurfaceHover` on hover. Section headings are a diamond + spaced
+  capitals (13 px, letter-spacing 2). A detail column is a card (`ringWidth: borderWidth`,
+  `innerRing: cardRing`, radius 22).
+- Keys: 54-62 tall blocks that drop onto their shadow (`Pill.pressed`), icon + word; the one Enter
+  does is the accent gradient. A wrong try shakes its field (-14, +12, -8, 0 px over 330 ms) and
+  says so in amber (`warnFill`), never in red alone.
+- Colours: the `p…` family (desktop cards / Settings), so Light, Dark, Darker and the classic white
+  phone all read.
+
+**Keys and focus.** The field has the focus when the phone lands; arrows move through lists
+(Ctrl + arrows through the sidebar), Enter does the primary key. Answers that arrive after the
+phone has gone must check it is still there (`if (!face) return`).
+
+Files: `PhoneMetrics.qml`, `settings/SettingsStage.qml` (Settings / Wallpapers), `polkit/PasswordPhone.qml`
+(the password phone and the vault: body, entrance, click-away), `polkit/PasswordFace.qml`,
+`polkit/VaultFace.qml` (screens).
 
 ---
 

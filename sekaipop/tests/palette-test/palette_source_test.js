@@ -30,13 +30,14 @@ assert.ok(/PM\.toShell\(root\.colors\)/.test(prev), "preview must derive its pal
 assert.ok(!/Theme\.(pal|palette|accentCyan|accentMint|colBorder|colDeep|surface\b|line\b|lineShadow|ink\b|chipFill|chipInk)/.test(prev.replace(/Theme\.(darkerFactor|darkerLineFactor|darkerShadowFactor|darkShadowFactor|lightLineAlpha|lightShadowAlpha|lightChipAlpha|dark\b|darker\b|fontFamily|fontStyleBold)/g, "")),
     "preview may read only Theme's mode and fixed constants, never the live palette")
 
-// 3. ThemeService.applyPalette is defined once and called only by PaletteService.apply()
+// 3. ThemeService.applyPalette is defined once and called only by PaletteService.apply() (and a preset being worn)
 const hits = []
 const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) {
     const p = path.join(d, e.name)
     if (e.isDirectory()) { if (e.name !== "tests") walk(p) } else if (/\.(qml|js)$/.test(e.name) && /applyPalette\(/.test(code(fs.readFileSync(p, "utf8")))) hits.push(path.relative(top, p)) } }
 walk(top)
-assert.deepStrictEqual(hits.sort(), ["services/PaletteService.qml", "services/ThemeService.qml"], "applyPalette( used in: " + hits)
+// (and by DesktopPresetService: wearing a preset saved with the custom palette brings its colours back)
+assert.deepStrictEqual(hits.sort(), ["services/DesktopPresetService.qml", "services/PaletteService.qml", "services/ThemeService.qml"], "applyPalette( used in: " + hits)
 const svc = code(read("services/PaletteService.qml"))
 const fn = name => { const m = svc.match(new RegExp("function " + name + "\\([^)]*\\) \\{[\\s\\S]*?\\n    \\}\\n")); assert.ok(m, name + " not found"); return m[0] }
 for (const name of ["setSource", "fillFrom", "shuffle", "toggleLock", "saveFavorite", "removeFavorite", "toggleFavorite", "useFavorite", "copy", "copyAll", "persist", "snapshot", "restore"])

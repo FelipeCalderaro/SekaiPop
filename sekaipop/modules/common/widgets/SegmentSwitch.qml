@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.modules.common
+import qs.services
 
 // A pill-shaped switch with a mint thumb that slides (and overshoots a
 // little) under the chosen label: the clock widget's AM / PM switch, for any
@@ -81,8 +82,15 @@ Item {
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                onClicked: root.picked(modelData.id)
+                onClicked: {
+                    if (modelData.id !== root.current)
+                        tickTimer.restart()
+                    root.picked(modelData.id)
+                }
             }
         }
     }
+
+    // The tick lands with the thumb's overshoot (~170 ms into its 280 ms slide), not with the click.
+    Timer { id: tickTimer; interval: 170; onTriggered: UiSounds.tick(root) }
 }

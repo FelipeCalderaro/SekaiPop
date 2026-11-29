@@ -33,6 +33,37 @@ Singleton {
         root.widgetDemand = Math.max(0, root.widgetDemand + delta)
     }
 
+    // The beat: a bass onset (the first bands jumping well over their running average), for
+    // the workspace badges' bounce. Whoever listens counts itself with demandBeat(+1 / -1);
+    // cava runs for it only while something plays. `strength` is 0..1.
+    signal beat(real strength)
+    property int beatDemand: 0
+    readonly property bool beatWanted: root.beatDemand > 0 && root.anyPlaying
+    property real bassAvg: 0
+    property double lastBeat: 0
+
+    function demandBeat(delta) {
+        root.beatDemand = Math.max(0, root.beatDemand + delta)
+    }
+
+    // ponytail: plain energy-over-average onset on 4 bass bands; aubio's tracker if this misfires on busy mixes
+    function detectBeat(bands) {
+        const n = Math.min(4, bands.length)
+        if (n === 0)
+            return
+        let b = 0
+        for (let i = 0; i < n; i++)
+            b += bands[i]
+        b /= n
+        const avg = root.bassAvg
+        root.bassAvg = avg * 0.9 + b * 0.1
+        const now = Date.now()
+        if (b > 150 && b > avg * 1.4 && now - root.lastBeat > 220) {
+            root.lastBeat = now
+            root.beat(Math.min(1, (b - avg) / 400))
+        }
+    }
+
     readonly property bool anyPlaying: {
         const list = Mpris.players.values
         for (let i = 0; i < list.length; i++) {
@@ -58,7 +89,7 @@ Singleton {
     // (Not in Game Mode: the media pill is not on the bar then, so nothing reads it. Not while the
     // screen is locked either: nothing but the lockscreen is on screen then, see LockState.desktopAsleep;
     // cava is started again the moment the password is accepted.)
-    readonly property bool wanted: (root.pillWanted || root.widgetDemand > 0)
+    readonly property bool wanted: (root.pillWanted || root.widgetDemand > 0 || root.beatWanted)
         && !GameModeService.enabled && !LockState.desktopAsleep
 
     readonly property string conf: Directories.script("cava/cava-pc.conf")
@@ -82,6 +113,8 @@ Singleton {
                 }
                 if (root.widgetDemand > 0)
                     root.raw = bands
+                if (root.beatWanted)
+                    root.detectBeat(bands)
                 if (!root.pillWanted)
                     return
                 // Visualizer sensitivity (0.5 .. 2.5) scales the bands; 1000 is cava's top.

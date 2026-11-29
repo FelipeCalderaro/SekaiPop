@@ -153,6 +153,22 @@ Singleton {
         "region.previewSeconds": 6,     // how long the preview card stays (not while the pointer is on it)
         // ===== Bar and tray =====
         "bar.workspaceCount": 5,        // how many workspace badges the bar shows, 1-10
+        "bar.unitColors": true,         // the active workspace takes a unit's colour (Theme.unitColors) instead of an attribute's
+        "bar.workspaceBeat": true,      // the active workspace badge bounces to the music's bass (PcCavaService.beat)
+        // ===== Steam notifications on the phone (SteamNotifyService.qml) =====
+        "steam.notify": true,           // hooks Steam's UI through its local debugging port
+        // ===== Calendar card reminders (CalendarCardService.qml) =====
+        "calendar.notify": true,        // a notification before each event
+        "calendar.remindDefault": 30,   // minutes before, for an event without reminders of its own
+        // ===== Keystroke overlay (KeystrokeService.qml) =====
+        "keystrokes.mouse": false,      // mouse buttons too, not only keys
+        "keystrokes.opacity": 0.9,      // 0.2 .. 1
+        "keystrokes.x": 0.5,            // where its centre sits, as a fraction of the screen
+        "keystrokes.y": 0.85,
+        "keystrokes.screen": "",        // the monitor it is on ("" = the first one)
+        "keystrokes.style": "chips",    // chips (the combos as key caps) | keyboard (a small 2.5D 60% board)
+        "keystrokes.keyboardWidth": 420, // the board's width in px (240 .. 1000; drag its corner in setup)
+        "keystrokes.tilt": 30,          // how far the board leans back, in degrees (0 = flat 2D)
         "bar.scrollHints": true,        // a small marker on modules that react to the scroll wheel
         // JSON: what each monitor's bar does differently, by output name (BarPositionService
         // screenPrefs): { "HDMI-A-2": { "hidden": true, "position": "left", "wrap": "off" } }.
@@ -207,6 +223,14 @@ Singleton {
         "dock.badges": true,            // notification counts on keys
         "dock.clickMinimizes": true,    // clicking the app you are in minimizes its window
         "dock.media": true,             // the small media player at the end of the dock
+        "dock.clipBare": false,
+        // ===== Layouts (the dock's Layouts tool: scripts/layouts/app-presets.py, docs/LAYOUTS.md) =====
+        "layout.workspaces": "current", // what Record takes: current (the workspace you are on) | all
+        "layout.terminals": "run",      // a terminal comes back: run (in its folder, running its command again) | folder (in its folder, nothing run) | plain (just the terminal)
+        "layout.neverRun": "sudo su doas pkexec rm dd mkfs shred wipefs shutdown reboot poweroff halt", // programs never run again on restore (the terminal only opens in its folder)
+        "layout.reuseOpen": true,       // an app already open is moved into place instead of opened a second time
+        "layout.floating": true,        // floating windows come back where and how big they were
+        "layout.launcher": true,        // each layout is also in the app launcher ("Layout: NAME")         // the Clipboard receipt printer without the dock card behind it (just the printer and its paper)
         "dock.filesCommand": "xdg-open \"$HOME\"",   // what the dock's Files key runs (through sh -c) when it is not set to open the folder stack
         "dock.filesMode": "stack",      // what the Files key does: stack (the folder card, DockFilesCard.qml) | manager (runs filesCommand)
         "dock.files.folder": "",        // the folder the stack starts in: "" = Downloads, a place (Documents, Pictures...) or a path
@@ -268,6 +292,26 @@ Singleton {
         // ===== Sounds =====
         "sound.error": "default",      // the bell: default | soft | chime | pop | ding | off | file (SoundService)
         "sound.errorFile": "",         // with "file": an .oga / .ogg / .wav
+        // Keycap sounds (UiSounds.qml): off | auto (each unit theme has its own material) | thock | bubbly | lofi | chip | crystal.
+        "sound.ui": "auto",
+        "sound.uiVolume": 0.35,        // 0 .. 1
+        // ===== Passwords (PasswordService.qml / VaultService.qml, docs/PASSWORDS.md) =====
+        "auth.phone": true,            // a system password comes up on the sideways phone (off = the old card)
+        "passwords.provider": "auto",  // the password manager to fill from: "auto" (the first one installed) | "" (none) | a script in scripts/passwords/providers (bitwarden, rbw, ...)
+        "passwords.entry": "",         // what to search the vault for when the system (polkit / sudo) asks: an entry's name
+        "passwords.autoFill": false,   // one clear match: typed into the field by itself (Enter still sends it)
+        "passwords.lockMinutes": 15,   // the vault's session is forgotten after this many minutes
+        "passwords.typeEnter": false,  // Super + Shift + P's "Type it" presses Enter after the password
+        "passwords.clearSeconds": 30,  // a copied password is cleared from the clipboard after this many seconds
+        // ===== Feel =====
+        // The stage-light bands on header plates follow the time of day (StageLight.qml): their angle, where they cross and their warmth.
+        "stage.timeOfDay": true,
+        "stage.strength": 1.0,         // 0 .. 1: how far they move from the fixed look
+        // The Quick Panel phone leans toward the pointer (degrees at the edge, 0 = off) and a glare slides over its glass.
+        "quick.lookTilt": 3,
+        "quick.glare": true,
+        // A unit greeting pops out of the desktop clock once per session (UnitGreetings.js).
+        "greet.enabled": true,
         "appTheme.spotify": false,     // Spotify through Spicetify (spotify-theme.py); install.sh can turn it on
         "appTheme.hyprland": true,      // Hyprland's window border colours follow the theme (matugen's, with the Wallpaper theme); on for a first run
         // ===== System colours (GTK / Qt / KDE) =====

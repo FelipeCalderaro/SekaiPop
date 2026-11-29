@@ -208,6 +208,10 @@ ShellRoot {
     // (RecordingIndicator.qml); click it to stop.
     RecordingIndicator {}
 
+    // The keys you press as key caps (KeystrokeOverlay.qml, services/KeystrokeService.qml):
+    // the Quick Panel's "Keystrokes" button; right-click it to move it.
+    KeystrokeOverlay {}
+
     // The reload report (ReloadPopup.qml): "Shell reloaded" after a
     // successful reload, and a card with Quickshell's error text when a
     // reload fails (a QML syntax error, a bad import...). It replaces
@@ -270,6 +274,10 @@ ShellRoot {
     // The app fonts picked in the Settings are put back at start if something changed them,
     // so this singleton has to exist from the start as well.
     readonly property bool appFontsReady: AppFontService.ready
+
+    // Steam's notifications on the phone (SteamNotifyService.qml): it watches for Steam from the
+    // start, so it has to exist from the start too.
+    readonly property bool steamNotifyOn: SteamNotifyService.enabled
 
     // The Quick Panel is the front door of the ONE phone (see QuickPanel.qml's
     // header): Quick, the Apps screen and the Settings live in it, behind one

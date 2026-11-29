@@ -184,7 +184,9 @@ PanelWindow {
 
     WlrLayershell.layer: (chrome.raised || WallpaperService.restacking) ? WlrLayer.Bottom : WlrLayer.Background
     WlrLayershell.namespace: "sekaipop-plugin-" + win.pluginId
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    // The widget takes the keyboard only while it says it has something to type into
+    // (host.keyboard), the way the calendar card does while editing.
+    WlrLayershell.keyboardFocus: hostApi.keyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
 
@@ -267,6 +269,10 @@ PanelWindow {
         function setSetting(key, value) {
             return win.st ? win.st.setSetting(key, value) : false
         }
+
+        // Set true while the widget has a text field to type in: the window then takes the
+        // keyboard when clicked. Back to false when done, or it keeps keys from the desktop.
+        property bool keyboard: false
     }
 
     // ===== placement (see UserCardWidget.qml) =====

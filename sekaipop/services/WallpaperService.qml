@@ -523,7 +523,7 @@ Singleton {
 
     // ===== video wallpapers =====
     function isVideo(path) {
-        return /\.(mp4|webm|mkv|mov|avi)$/i.test(path || "");
+        return /\.(mp4|webm|mkv|mov|avi|gif)$/i.test(path || "");
     }
 
     // video path -> its first frame (made by wallpaper-thumbs.sh `still`)
@@ -1042,7 +1042,7 @@ Singleton {
         id: files
         folder: root.directoryUrl
         nameFilters: ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.bmp",
-                      "*.mp4", "*.webm", "*.mkv", "*.mov", "*.avi"]
+                      "*.mp4", "*.webm", "*.mkv", "*.mov", "*.avi", "*.gif"]
         showDirs: false
         sortField: FolderListModel.Name
         onCountChanged: scanDebounce.restart()

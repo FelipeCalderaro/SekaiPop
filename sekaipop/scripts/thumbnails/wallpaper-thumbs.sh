@@ -29,7 +29,7 @@ have() { command -v "$1" >/dev/null 2>&1; }
 
 is_video() {
     case "$(printf '%s' "$1" | tr 'A-Z' 'a-z')" in
-        *.mp4|*.webm|*.mkv|*.mov|*.avi) return 0 ;;
+        *.mp4|*.webm|*.mkv|*.mov|*.avi|*.gif) return 0 ;;
     esac
     return 1
 }
@@ -42,7 +42,7 @@ key() {
 media_files() {
     find "$1" -maxdepth 1 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' \
         -o -iname '*.webp' -o -iname '*.bmp' -o -iname '*.mp4' -o -iname '*.webm' \
-        -o -iname '*.mkv' -o -iname '*.mov' -o -iname '*.avi' \) 2>/dev/null | sort
+        -o -iname '*.mkv' -o -iname '*.mov' -o -iname '*.avi' -o -iname '*.gif' \) 2>/dev/null | sort
 }
 
 make_thumb() {

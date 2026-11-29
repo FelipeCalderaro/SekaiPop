@@ -85,7 +85,8 @@ assert(/capLit: accentCyan/.test(th) && /capLitSoft: Qt\.color\(pal\.glint\)/.te
 // the workspace dots follow the active theme, not a fixed palette
 // (Monochrome swaps the five for greys through Theme.attributeColors; every other theme keeps the five below)
 assert(/capWsColors: mono\s*\?\s*attributeColors\.map\(c => Qt\.color\(c\)\)\s*:\s*\[capLit, capLitSoft, accentMint,\s*Qt\.color\(pal\.wallLight\), Qt\.color\(pal\.divider\)\]/.test(th), "workspace dot colours come from the theme")
-assert(/Theme\.capWsColors\[dot\.index % Theme\.capWsColors\.length\]/.test(wsb), "the dots use the theme's colours")
+// (the monitor's own theme, `mt`; a dot keeps its colour by workspace number, not by position)
+assert(/Theme\.capWsColors\[\(dot\.number - 1\) % Theme\.capWsColors\.length\]/.test(wsb), "the dots use the theme's colours")
 assert(!/capDotColors/.test(wsb), "no fixed dot palette left in the workspace badges")
 // the dock's lit keys and running dots follow the theme too: no fixed pastel left anywhere
 for (const f of ["modules/sekai/dock/Dock.qml", "modules/sekai/dock/DockRunDot.qml", "modules/common/ThemeSet.qml"])

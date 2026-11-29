@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.modules.common
+import qs.services
 
 // Shared building block: a thick navy outline with a white "ring"
 // gap between the outline and the actual colored fill, sitting on a
@@ -92,6 +93,11 @@ Item {
     // so the cap below reacts to the real press/release, not just a
     // completed click.
     property bool pressed: false
+    // The thock as the cap lands (UiSounds): only under a pointer press. A pill whose `pressed`
+    // also shows a state (its popup open, its window focused) sets this to the press alone.
+    property bool fingerDown: pressed
+    property bool clicks: true
+    onFingerDownChanged: if (fingerDown && clicks && !bare) UiSounds.press(root)
 
     implicitHeight: mt.pillHeight + shadowDy
 

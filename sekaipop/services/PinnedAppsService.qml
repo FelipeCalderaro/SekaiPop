@@ -116,7 +116,7 @@ Singleton {
     }
 
     // ===== the built-in tools =====
-    readonly property var toolIds: ["search", "files", "clipboard", "shelf", "timer"]
+    readonly property var toolIds: ["search", "files", "clipboard", "shelf", "timer", "layouts"]
 
     function hasTool(id) {
         return root.pinned.some(it => root.kindOf(it) === "tool" && it.id === id)
@@ -144,26 +144,32 @@ Singleton {
     }
 
     // The first time the dock has a layout, the tools are put in: Search and Files at
-    // the front, a separator and then Clipboard, Shelf and Timer after the apps. Done once
-    // (`toolsSeeded` is saved), so taking one out stays taken out.
+    // the front, a separator and then Clipboard, Shelf, Timer and Layouts after the apps.
+    // Each tool is offered once (`toolsSeen` is saved): one added to the shell later turns up
+    // on an existing dock the first time, and taking any of them out stays taken out.
     property bool toolsSeeded: false
+    property var toolsSeen: []
 
     function seedTools() {
-        if (root.toolsSeeded || !root.layoutRead)
+        if (!root.layoutRead)
             return
+        // A layout saved before `toolsSeen` existed had been offered the first five.
+        const seen = root.toolsSeen.length > 0 ? root.toolsSeen.slice()
+            : (root.toolsSeeded ? ["search", "files", "clipboard", "shelf", "timer"] : [])
+        const fresh = root.toolIds.filter(id => !seen.includes(id) && !root.hasTool(id))
         root.toolsSeeded = true
+        root.toolsSeen = root.toolIds.slice()
+        if (fresh.length === 0) {
+            if (seen.length !== root.toolIds.length)
+                root.commit(root.copy(root.pinned))      // remember what has been offered
+            return
+        }
         const next = root.copy(root.pinned)
-        const front = []
-        const back = []
-        for (const id of ["search", "files"])
-            if (!root.hasTool(id))
-                front.push({ type: "tool", id: id })
-        for (const id of ["clipboard", "shelf", "timer"])
-            if (!root.hasTool(id))
-                back.push({ type: "tool", id: id })
+        const front = fresh.filter(id => id === "search" || id === "files").map(id => ({ type: "tool", id: id }))
+        const back = fresh.filter(id => id !== "search" && id !== "files").map(id => ({ type: "tool", id: id }))
         const out = front.concat(next)
         if (back.length > 0) {
-            if (out.length > 0 && root.kindOf(out[out.length - 1]) !== "sep")
+            if (out.length > 0 && root.kindOf(out[out.length - 1]) !== "sep" && root.kindOf(out[out.length - 1]) !== "tool")
                 out.push({ type: "sep" })
             for (const b of back)
                 out.push(b)
@@ -386,6 +392,8 @@ Singleton {
                 root.activePreset = j.active
             if (j.toolsSeeded === true)
                 root.toolsSeeded = true
+            if (Array.isArray(j.toolsSeen))
+                root.toolsSeen = j.toolsSeen
         } catch (e) {
             console.warn("PinnedAppsService: couldn't read the dock layout:", e)
         }
@@ -463,7 +471,7 @@ Singleton {
     }
 
     function persist() {
-        saver.save(JSON.stringify({ version: 1, items: root.pinned, presets: root.presets, active: root.activePreset, toolsSeeded: root.toolsSeeded }))
+        saver.save(JSON.stringify({ version: 1, items: root.pinned, presets: root.presets, active: root.activePreset, toolsSeeded: root.toolsSeeded, toolsSeen: root.toolsSeen }))
     }
 
     // Fire-and-forget save after every change. Queues at most one pending

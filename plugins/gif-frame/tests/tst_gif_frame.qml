@@ -42,6 +42,26 @@ TestCase {
         compare(GF.boxHeight(200, 100, 1000), 320, "a pillar is kept to 1.6")
     }
 
+    function test_picks() {
+        compare(GF.parsePicks(""), [])
+        compare(GF.parsePicks(" /a.gif\n\n/b.gif\n/a.gif "), ["/a.gif", "/b.gif"], "blanks and repeats out")
+        compare(GF.togglePick("/a.gif", "/b.gif"), "/a.gif\n/b.gif", "added")
+        compare(GF.togglePick("/a.gif\n/b.gif", "/a.gif"), "/b.gif", "taken out")
+        compare(GF.togglePick("", "/a.gif"), "/a.gif")
+    }
+
+    function test_pick_captions() {
+        const t = "/g/cat.gif | Monday mood\n/g/my|dir/dog.webp|Woof\n/g/plain.png"
+        compare(GF.parsePicks(t), ["/g/cat.gif", "/g/my|dir/dog.webp", "/g/plain.png"], "a | in a folder name stays in the path")
+        compare(GF.pickCaption(t, "/g/cat.gif"), "Monday mood")
+        compare(GF.pickCaption(t, "/g/my|dir/dog.webp"), "Woof")
+        compare(GF.pickCaption(t, "/g/plain.png"), "")
+        compare(GF.setCaption("/g/a.gif", "/g/a.gif", " Hi\nthere | you "), "/g/a.gif | Hi there you", "one line, no |")
+        compare(GF.setCaption("/g/a.gif | Hi", "/g/a.gif", ""), "/g/a.gif", "cleared")
+        compare(GF.togglePick("/g/a.gif | Hi\n/g/b.gif | Yo", "/g/a.gif"), "/g/b.gif | Yo", "unpicking drops its caption, keeps the others")
+        compare(GF.togglePick("/g/a.gif | Hi", "/g/b.gif"), "/g/a.gif | Hi\n/g/b.gif")
+    }
+
     function test_caption() {
         compare(GF.caption("Hi", "/a/b.gif", true), "Hi")
         compare(GF.caption("", "/a/my_cat-video.gif", true), "my cat video")

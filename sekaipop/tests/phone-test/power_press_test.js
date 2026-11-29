@@ -16,8 +16,10 @@ assert.ok(hold >= 80 && hold <= 200, 'the hold is short (' + hold + ' ms)')
 const stack = P.split('// The Power button\'s own copies')
 assert.strictEqual(stack.length, 2, 'the power copies are their own repeater')
 assert.ok(/root\.powerStickNow \/ root\.buttonSlices/.test(stack[1]), 'their depth is the pressed depth')
-assert.ok(!/powerSlice/.test(stack[0]), 'the shared stack no longer holds the power button')
-assert.ok(/root\.buttonStick \/ root\.buttonSlices/.test(stack[0]) && !/powerStickNow/.test(stack[0]), 'the lower button keeps its full depth')
+// (only the shared stack's own Repeater: the click-away outline further up reads powerStickNow too)
+const shared = stack[0].slice(stack[0].lastIndexOf('Repeater {'))
+assert.ok(!/powerSlice/.test(shared), 'the shared stack no longer holds the power button')
+assert.ok(/root\.buttonStick \/ root\.buttonSlices/.test(shared) && !/powerStickNow/.test(shared), 'the lower button keeps its full depth')
 const keep = +P.match(/powerKeep: ([\d.]+)/)[1]
 assert.ok(keep > 0 && keep < 0.5, 'a little of the button stays out so its side shows')
 assert.ok(/powerStickNow: root\.buttonStick \* \(1 - \(1 - root\.powerKeep\) \* root\.powerPress\)/.test(P))
@@ -29,5 +31,8 @@ assert.ok(/y: root\.powerY \+ 5 \* \(1 - root\.powerPress\)/.test(flat), 'the un
 
 // both report the press, and the click area does not slide away from the pointer
 assert.strictEqual((P.match(/root\.powerHeld = pressed/g) || []).length, 2, 'both areas set powerHeld')
-assert.ok(/id: powerTabArea[\s\S]*?x: root\.faceWidth/.test(flat) && !/id: powerTab\s*\n[\s\S]*?MouseArea/.test(flat.split('id: powerTabArea')[0]), '2D: the click area is not the sliding button\'s child')
+// the area is the button's sibling (same indentation, no MouseArea inside the button), so it
+// does not slide away from the pointer
+const sib = /\n( +)Rectangle \{\s*\n\1    id: powerTab\n([\s\S]*?)\n\1MouseArea \{\s*\n\1    id: powerTabArea/.exec(flat)
+assert.ok(/id: powerTabArea[\s\S]*?x: root\.faceWidth/.test(flat) && sib && !/MouseArea/.test(sib[2]), '2D: the click area is not the sliding button\'s child')
 console.log('power press: ok')

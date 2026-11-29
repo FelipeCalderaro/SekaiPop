@@ -9,7 +9,7 @@ const D = fs.readFileSync(__dirname + '/../../modules/sekai/dock/Dock.qml', 'utf
 const ids = (P.match(/readonly property var toolIds: \[([^\]]*)\]/) || [])[1]
 assert.ok(ids, 'PinnedAppsService lists its tools')
 const tools = ids.split(',').map(s => s.trim().replace(/"/g, ''))
-assert.deepStrictEqual(tools, ['search', 'files', 'clipboard', 'shelf', 'timer'], 'the five tools')
+assert.deepStrictEqual(tools, ['search', 'files', 'clipboard', 'shelf', 'timer', 'layouts'], 'the six tools')
 
 for (const t of tools) {
     assert.ok(new RegExp('id: "' + t + '", label: "[^"]+", icon: "[^"]+"').test(B), 'TOOLS has a key for ' + t)
@@ -57,3 +57,9 @@ assert.ok(/visible: toolPill\.timing && !dockWindow\.capKeys/.test(D), 'the risi
     }
 }
 console.log('edit_tools_test: all checks passed')
+
+// The dock's cards close when its focus grab clears, and an Exclusive keyboard layer clears it at once
+// (the Layouts and Clipboard cards opened and vanished): typing cards use OnDemand under the grab.
+assert.ok(!/WlrKeyboardFocus\.Exclusive/.test(D), 'the dock never takes the keyboard Exclusive (it would close its own cards)')
+assert.ok(/toolOpen === "layouts"[^?]*\? WlrKeyboardFocus\.OnDemand/.test(D), 'the Layouts card can be typed into')
+console.log('dock keyboard: OnDemand under the focus grab')

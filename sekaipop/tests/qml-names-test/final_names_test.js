@@ -20,7 +20,10 @@ const assert = require("assert")
 const FINAL = ["activeFocus", "activeFocusOnTab", "anchors", "baseline", "bottom", "childrenRect", "focus", "height",
     "horizontalCenter", "layer", "left", "opacity", "parent", "right", "top", "transform", "verticalCenter",
     "visible", "width", "x", "y", "z"]
-const allow = {}   // "relative/path.qml": "reason"
+const allow = {   // "relative/path.qml": "reason"
+    "modules/sekai/keybinds/KeybindsPanel.qml": "the root is a Scope, not an Item: `layer` is free there",
+    "services/KeystrokeService.qml": "a Singleton, not an Item: `opacity` is free there",
+}
 
 const root = path.join(__dirname, "..", "..")
 const found = []

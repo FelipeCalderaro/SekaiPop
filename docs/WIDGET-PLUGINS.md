@@ -1,6 +1,6 @@
 # The bundled widget plugins
 
-Seven desktop widgets ship as plugins in `plugins/`. `install.sh` installs them with the rest (as it
+Nine desktop widgets ship as plugins in `plugins/`. `install.sh` installs them with the rest (as it
 does AniList); each one stays off until you add it from **Edit Desktop's shelf**. Their settings are
 in **Settings > Desktop > Plugins**, drawn from each `plugin.json`.
 
@@ -13,6 +13,8 @@ in **Settings > Desktop > Plugins**, drawn from each `plugin.json`.
 | **Countdowns** (`countdowns`) | Stickers counting down to dates (yearly ones too) | its own setting | [README](../plugins/countdowns/README.md) |
 | **Rain Radar** (`rain-radar`) | The radar around you as a loop on a grey map, frame strip | RainViewer (radar), Open-Meteo (place), Esri canvas tiles (map), no keys | [README](../plugins/rain-radar/README.md) |
 | **Desk Pet** (`desk-pet`) | Mochi, who wanders a strip of the desktop, dances to music, naps when you're idle, hops when clicked | MPRIS, Wayland idle | [README](../plugins/desk-pet/README.md) |
+| **Claude Usage** (`claude-usage`) | What's left of each Claude Code limit (session, week, per model), reset times, plan, extra usage | Anthropic's usage endpoint with Claude Code's own sign-in; `jq`, `curl` | [README](../plugins/claude-usage/README.md) |
+| **Stamp Card** (`stamp-card`) | A login-bonus card: one stamp a day, a full card unlocks the next stamp design, days-in-a-row sticker | its own setting | [README](../plugins/stamp-card/README.md) |
 
 ## What they share
 

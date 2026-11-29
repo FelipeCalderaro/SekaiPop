@@ -306,6 +306,9 @@ hl.config({
     },
 
     cursor = {
+        -- Hyprland moves the cursor to the middle of a window the keyboard focuses; off, and the
+        -- focus keys put it on the window's top centre instead (keybinds.lua, warpToFocus).
+        no_warps = true,
         zoom_factor = 1,
         zoom_rigid = false,
         zoom_disable_aa = true,

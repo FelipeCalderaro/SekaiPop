@@ -66,7 +66,7 @@ assert.ok(/sourceSize: Qt\.size\(root\.iconSize \* 2/.test(ICON) && /asynchronou
 assert.ok(/DockFilesCard \{\s*\n\s*id: filesCard/.test(DOCK) && /open: dockWindow\.toolOpen === "files"/.test(DOCK))
 assert.ok(/filesCard\.visible \? filesCard/.test(DOCK), 'its input area is in the dock mask')
 assert.ok(/r\.tool === "files" && FilesStackService\.stackOn/.test(DOCK), 'the key opens the stack; "manager" mode keeps the old launch')
-assert.ok(/toolOpen === "files"\) \? WlrKeyboardFocus\.OnDemand/.test(DOCK), 'Esc can reach the card')
+assert.ok(/toolOpen === "files"[^?]*\? WlrKeyboardFocus\.OnDemand/.test(DOCK), 'Esc can reach the card')
 assert.ok(/function toggleFiles\(\)/.test(DOCK) && /d\.toggleFiles\(\)/.test(SHELL), 'ipc call dock files')
 assert.ok(/openFiles\(\)/.test(DOCK.split('MiddleButton) {')[1].slice(0, 600)), 'middle-click still opens the file manager')
 

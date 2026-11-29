@@ -101,6 +101,7 @@ Item {
         fillColor: mt.chipFill
 
         pressed: area.pressed || root.keyPulse
+        fingerDown: area.pressed
 
         // One Material Symbols Rounded glyph, "arrow_drop_down", centered on
         // the navy fill. It turns upside down (-> the "up" caret) while the

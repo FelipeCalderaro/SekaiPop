@@ -28,6 +28,10 @@
 #                       padding and cursor, neofetch with your banner, and the sticker-plate prompt
 #                       for bash and fish. auto (default) = on for a first install; a reinstall
 #                       only refreshes the parts that are already on
+#   --shell MODE        copy  = copy the rice into ~/.config/quickshell/sekaipop (default)
+#                       link  = make that folder a link to this checkout: edits are live (Quickshell
+#                               reloads on a change), no reinstall after each one. With --plugins link
+#                               the plugins too. The copy that was there is kept as .bak-<time>
 #   --plugins MODE      copy  = copy the bundled plugins (./plugins) into the plugins folder (default)
 #                       link  = link them to this checkout instead (for a checkout you keep and edit)
 #                       skip  = leave the plugins folder alone
@@ -43,6 +47,9 @@
 #                       yes does it in every mode, --hypr skip too; no never does
 #   --no-deps           do not install packages / services (only copy files)
 #   --with-tests        also copy the developer tests folder
+#   --quick             only copy the shell files that changed into the installed copy (new and
+#                       edited ones; nothing is deleted), then restart the shell. No packages,
+#                       Hyprland, plugins or themes. Respects --dry-run, --with-tests and --reload
 #   --restore           put back the Hyprland config that was backed up by the last run
 #   -h, --help
 #
@@ -51,7 +58,7 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 
-REPLACED=0; DRY=0; YES=0; RICE=""; HYPR=auto; PLUGINS=copy; KITTY=auto; NODEPS=0; WITH_TESTS=0; RESTORE=0; RESTORE_KITTY=0; DEPS_ARGS=(); SPOTIFY=ask; DISCORD=ask; SDDM=ask; RESTORE_SDDM=0; TERMINAL=auto; RELOAD=ask
+REPLACED=0; DRY=0; YES=0; RICE=""; HYPR=auto; PLUGINS=copy; SHELLMODE=copy; KITTY=auto; NODEPS=0; WITH_TESTS=0; RESTORE=0; RESTORE_KITTY=0; DEPS_ARGS=(); SPOTIFY=ask; DISCORD=ask; SDDM=ask; RESTORE_SDDM=0; TERMINAL=auto; RELOAD=ask; QUICK=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --dry-run) DRY=1 ;;
@@ -59,6 +66,7 @@ while [ $# -gt 0 ]; do
         --rice) shift; RICE=${1:-} ;;
         --hypr) shift; HYPR=${1:-}; case "$HYPR" in full|merge|skip) ;; *) echo "--hypr needs full|merge|skip" >&2; exit 2 ;; esac ;;
         --plugins) shift; PLUGINS=${1:-}; case "$PLUGINS" in copy|link|skip) ;; *) echo "--plugins needs copy|link|skip" >&2; exit 2 ;; esac ;;
+        --shell) shift; SHELLMODE=${1:-}; case "$SHELLMODE" in copy|link) ;; *) echo "--shell needs copy|link" >&2; exit 2 ;; esac ;;
         --kitty) shift; KITTY=${1:-}; case "$KITTY" in keep|enable) ;; *) echo "--kitty needs keep|enable" >&2; exit 2 ;; esac ;;
         --restore-kitty) RESTORE_KITTY=1 ;;
         --terminal) shift; TERMINAL=${1:-}; case "$TERMINAL" in auto|yes|no) ;; *) echo "--terminal needs auto|yes|no" >&2; exit 2 ;; esac ;;
@@ -69,8 +77,9 @@ while [ $# -gt 0 ]; do
         --reload) shift; RELOAD=${1:-}; case "$RELOAD" in ask|yes|no) ;; *) echo "--reload needs ask|yes|no" >&2; exit 2 ;; esac ;;
         --no-deps) NODEPS=1 ;;
         --with-tests) WITH_TESTS=1 ;;
+        --quick) QUICK=1 ;;
         --restore) RESTORE=1 ;;
-        -h|--help) sed -n '2,49p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,/^[^#]/{/^#/p}' "$0"; exit 0 ;;   # the whole comment block on top
         --) shift; DEPS_ARGS=("$@"); break ;;
         *) echo "unknown option: $1 (try --help)" >&2; exit 2 ;;
     esac
@@ -138,6 +147,10 @@ HYPR_DEST="$CFG/hypr"
 QS_DEST="$CFG/quickshell/sekaipop"
 TS=$(date +%Y%m%d-%H%M%S)
 hypr_running() { [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && have hyprctl && hyprctl version >/dev/null 2>&1; }
+shell_running() { have qs && ! qs list -p "$QS_DEST" 2>/dev/null | grep -q "No running instances"; }
+restart_shell() {
+    setsid -f sh "$QS_DEST/scripts/system/restart-shell.sh" "$QS_DEST" >/dev/null 2>&1 && ok "shell restarted on the new files"
+}
 
 banner "SekaiPop installer" "Quickshell + Hyprland desktop"
 
@@ -212,6 +225,31 @@ RICE=$(cd "$RICE" && pwd)
 FIRST_INSTALL=0; [ -f "$QS_DEST/shell.qml" ] || FIRST_INSTALL=1
 VERSION=$(cat "$RICE/VERSION" 2>/dev/null || echo unknown)
 ok "rice: $RICE ${D}(version $VERSION)${Z}"
+
+# ------------------------------------------------------------------ --quick
+if [ "$QUICK" = 1 ]; then
+    step "Quick update -> $QS_DEST"
+    [ -f "$QS_DEST/shell.qml" ] || { echo "No installed copy in $QS_DEST yet: run a full install first." >&2; exit 1; }
+    [ "$(realpath "$QS_DEST")" = "$RICE" ] && { ok "the rice is installed from this folder already"; exit 0; }
+    N=0
+    while IFS= read -r -d '' f; do
+        rel=${f#"$RICE"/}
+        case "$rel" in .git/*|.source) continue ;; tests/*) [ "$WITH_TESTS" = 1 ] || continue ;; esac
+        cmp -s "$f" "$QS_DEST/$rel" && continue
+        info "$rel"
+        run mkdir -p "$(dirname "$QS_DEST/$rel")" && run cp -a "$f" "$QS_DEST/$rel" || fail "could not copy $rel"
+        N=$((N + 1))
+    done < <(find "$RICE" \( -type f -o -type l \) -print0)
+    if [ "$N" = 0 ]; then ok "nothing changed"; exit 0; fi
+    ok "$N file(s) updated"
+    if [ "$DRY" != 1 ] && [ -d "$HERE/.git" ] && have git; then
+        sed -i "s/^commit=.*/commit=$(git -C "$HERE" rev-parse HEAD)/" "$QS_DEST/.source" 2>/dev/null || true
+    fi
+    if [ "$DRY" != 1 ] && [ "$RELOAD" != no ] && shell_running; then
+        { [ "$RELOAD" = yes ] || [ "$YES" = 1 ] || ask "Restart the shell on the new files?"; } && restart_shell
+    fi
+    exit ${#FAILED[@]}
+fi
 
 # Hyprland config: Lua needs Hyprland 0.55+
 HV=""
@@ -311,10 +349,18 @@ fi
 # step 3 asks git for the Hyprland files that commit shipped, to tell your edits from updates.
 OLD_COMMIT=$(sed -n 's/^commit=//p' "$QS_DEST/.source" 2>/dev/null | head -1)
 
+
 # ------------------------------------------------------------------ 2. the rice
 step "2. The rice -> $QS_DEST"
 if [ -d "$QS_DEST" ] && [ "$(realpath "$QS_DEST")" = "$RICE" ]; then
     ok "the rice is already in place (installing from the same folder)"
+elif [ "$SHELLMODE" = link ]; then
+    if [ -e "$QS_DEST" ] || [ -L "$QS_DEST" ]; then
+        info "the copy that is there is kept as $QS_DEST.bak-$TS"
+        run mv "$QS_DEST" "$QS_DEST.bak-$TS" || fail "could not back up the old rice"
+    fi
+    run mkdir -p "$(dirname "$QS_DEST")"
+    run ln -s "$RICE" "$QS_DEST" && REPLACED=1 && ok "linked to $RICE: edits there are live" || fail "could not link the rice"
 elif [ -d "$QS_DEST" ] && diff -rq --exclude=tests --exclude=.git --exclude=.source "$RICE" "$QS_DEST" >/dev/null 2>&1; then
     ok "the installed copy is already identical to this one"
 else
@@ -706,10 +752,6 @@ fi
 # ("FaceKey is not a type", issue #79). So it is restarted, as a new process.
 # Skip mode leaves the restart to the user because startup can write Hyprland overrides,
 # unless --reload yes asks for it.
-shell_running() { have qs && ! qs list -p "$QS_DEST" 2>/dev/null | grep -q "No running instances"; }
-restart_shell() {
-    setsid -f sh "$QS_DEST/scripts/system/restart-shell.sh" "$QS_DEST" >/dev/null 2>&1 && ok "shell restarted on the new files"
-}
 # Reload Hyprland and say what came of it: a reload that fails, or a config Hyprland only
 # partly accepted, used to look exactly like one that worked (the output went to /dev/null).
 reload_hypr() {

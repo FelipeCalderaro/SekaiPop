@@ -51,14 +51,15 @@ Item {
         ? SettingsService.get("dock.hideMode")
         : (SettingsService.flag("dock.autoHide") ? "auto" : "off")
 
-    // The dock's built-in tools (the same five as PinnedAppsService.toolIds and
+    // The dock's built-in tools (the same as PinnedAppsService.toolIds and
     // Dock.qml's toolMeta). A lit key = that tool is on the dock.
     readonly property var toolOptions: [
         { id: "search", label: "Search", icon: "search" },
         { id: "files", label: "Files", icon: "folder" },
         { id: "clipboard", label: "Clipboard", icon: "content_paste" },
         { id: "shelf", label: "Shelf", icon: "inventory_2" },
-        { id: "timer", label: "Timer", icon: "timer" }
+        { id: "timer", label: "Timer", icon: "timer" },
+        { id: "layouts", label: "Layouts", icon: "dashboard" }
     ]
 
     readonly property int toolsOn: root.toolOptions.filter(o => PinnedAppsService.hasTool(o.id)).length

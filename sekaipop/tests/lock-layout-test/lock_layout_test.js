@@ -77,7 +77,8 @@ ok(/root\.join\(kb\.layout, kb\.variant\)/.test(service), "variants are kept wit
 const settingsPage = read("modules/sekai/settings/SettingsPageHyprland.qml");
 ok(/commonLayouts: KeyboardLayoutService\.commonLayouts/.test(settingsPage), "the Hyprland page and the list share one catalogue of layout names");
 const names = [...service.matchAll(/\{ id: "(\w+)", label: "([^"]+)" \}/g)];
-ok(names.length === 15 && names[0][1] === "us" && names[0][2] === "English (US)", "the catalogue is the Hyprland page's fifteen");
+// (it grew with the variants: at least the first fifteen, English (US) first)
+ok(names.length >= 15 && names[0][1] === "us" && names[0][2] === "English (US)", "the catalogue is the Hyprland page's list");
 
 // ---- both lock looks carry it, on the password plate, and make room for it ----
 for (const [name, src, id] of [["LockSurface", gacha, "layoutTag"], ["LockCalendar", calendar, "calLayoutTag"]]) {

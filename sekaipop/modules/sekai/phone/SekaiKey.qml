@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.modules.common
+import qs.services
 import qs.modules.common.widgets
 
 // The Settings Panel's keycap: a leaning plate with the shell's usual

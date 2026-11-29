@@ -36,3 +36,6 @@ taskManager = launch .. " 'gnome-system-monitor' 'plasma-systemmonitor --page-na
 -- after it starts). Only a fallback for a fresh install.
 cursorTheme = "Bibata-Modern-Classic"
 cursorSize = 24
+
+-- How far Super + Shift + arrow moves a floating window per press (px; held, it repeats).
+floatMoveStep = 60

@@ -38,6 +38,7 @@ It was Illogical Impulse's, so it talked to a shell that is not running:
 | `hyprland/general.lua` | Hyprland options and animations (gaps/border/colours are the shell's to change) |
 | `hyprland/rules.lua` | window rules, plus one layer rule: no compositor animation on `^sekaipop-` |
 | `hyprland/keybinds.lua` | see below |
+| `hyprland/scripts/app-presets.py` | passes on to the shell's `scripts/layouts/app-presets.py`: `save NAME [WS...]` snapshots open windows (terminals with their folder and running command), `load NAME` reopens them in the same tiling. The dock's Layouts tool drives it (docs/LAYOUTS.md) |
 | `hypridle.conf` | lock via the shell; the times come from `~/.config/sekaipop/idle.conf`, which Settings > General > Idle & sleep writes (lock 5 min, screen off 10, sleep 15 out of the box; docs/IDLE.md) |
 
 Keybinds (II muscle memory kept where the shell has the feature): Super tap Apps, SUPER+A Apps,

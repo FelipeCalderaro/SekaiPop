@@ -131,6 +131,7 @@ Item {
         capKeepsFill: true   // Capsule bar: the blurple is the state, keep it
         fillColor: root.blurple
         pressed: area.pressed || (root.panelOpen && !root.shownAuth)
+        fingerDown: area.pressed
 
         implicitWidth: root.vertical ? pill.barVWidth
                                      : row.implicitWidth + 2 * ringWidth + 14

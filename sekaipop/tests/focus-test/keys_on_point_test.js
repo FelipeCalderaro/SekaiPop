@@ -22,6 +22,11 @@ for (const f of fs.readdirSync(dir).filter(f => f.endsWith(".qml"))) {
         continue
     if (f === "LyricsSources.qml" || f === "KeysOnPoint.qml")
         continue // its picker opens on request; KeysOnPoint is the helper (its doc shows the use)
+    if (f === "PluginWidgetHost.qml") {
+        // a plugin widget asks for the keyboard itself (host.keyboard) while it has a field to type in
+        assert.ok(/hostApi\.keyboard \? WlrKeyboardFocus\.OnDemand : WlrKeyboardFocus\.None/.test(src), f + ": OnDemand only while the widget asks")
+        continue
+    }
     assert.ok(/!keys\.wanted/.test(m[1]), f + ": OnDemand only while KeysOnPoint wants it")
     assert.ok(/KeysOnPoint \{\s*id: keys/.test(src), f + " has a KeysOnPoint named keys")
     n++

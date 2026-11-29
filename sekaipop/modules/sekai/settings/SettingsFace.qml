@@ -164,6 +164,16 @@ Item {
             face.restorePage()
     }
 
+    // A SIM slid into the tray: its preview and Wear it are on About.
+    Connections {
+        target: SimCardService
+        function onMotion(kind) {
+            const i = face.pages.findIndex(p => p.id === "about")
+            if (kind === "insert" && i >= 0)
+                face.go(i)
+        }
+    }
+
     Connections {
         target: SettingsService
         function onLoadedChanged() {
@@ -631,7 +641,7 @@ Item {
                 icon: modelData.icon
                 label: modelData.longLabel !== undefined ? modelData.longLabel : modelData.label
                 subtitle: modelData.sub
-                badge: modelData.id === "about" && UpdateService.status === "behind" && !UpdateService.unknown
+                badge: modelData.id === "about" && ((UpdateService.status === "behind" && !UpdateService.unknown) || UpdateService.freshItems.length > 0)
                 onClicked: face.go(index)
             }
         }

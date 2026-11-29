@@ -2,7 +2,7 @@
 // pieces agree with each other. Quickshell can't run here, so the rules are read from
 // source. Run: node lyrics_source_test.js
 const fs = require("fs"), assert = require("assert"), path = require("path")
-const read = f => fs.readFileSync(path.join(__dirname, "..", "..", f), "utf8")
+const read = f => require("../lib/themetext")(fs.readFileSync(path.join(__dirname, "..", "..", f), "utf8"))   // `mt.` reads as `Theme.`
 const W = read("modules/sekai/desktopWidgets/LyricsWidget.qml")
 const Ln = read("modules/sekai/desktopWidgets/LyricsLine.qml")
 const Wd = read("modules/sekai/desktopWidgets/LyricsWord.qml")
@@ -19,8 +19,10 @@ assert.ok(!/\bRectangle\b/.test(W), "the widget draws no rectangle at all")
 assert.ok(/WlrLayershell\.namespace: "sekaipop-lyrics"/.test(W))
 assert.ok(/WlrLayershell\.keyboardFocus: WlrKeyboardFocus\.None/.test(W), "it never takes the keyboard")
 assert.ok(/FocusGate\s*\{[^}]*widgetId: "lyrics"/.test(W), "Focus Mode hides it")
-assert.ok(/mask: Region/.test(W) && /EditMode\.desktopDragAllowed \|\| EditMode\.active \|\| chrome\.selected/.test(W), "clicks fall through while Lock all is on")
-assert.ok(/EditChrome\s*\{[^}]*widgetId: "lyrics"/.test(W) && /EditPreview\s*\{[^}]*widgetId: "lyrics"/.test(W), "Edit Desktop knows it")
+// Since 17a76d4 the card itself stays clickable while Lock all is on (its timing controls must
+// work); only the card takes clicks, the rest of the screen falls through, and dragging is locked.
+assert.ok(/mask: Region \{\s*item: cardMask\s*\}/.test(W), "only the card takes clicks, the rest falls through")
+assert.ok(/EditChrome\s*\{[^}]*widgetId: "lyrics"/.test(W) && /EditPreview\s*\{[^}]*widgetId: (win\.clone \? "" : )?"lyrics"/.test(W), "Edit Desktop knows it")
 assert.ok(/visible: LyricsService\.loaded && \(win\.live \|\| EditMode\.active\)/.test(W), "not mapped while it is off")
 assert.ok(/readonly property bool want: win\.switchedOn && gate\.show && \(win\.present \|\| win\.demo\)/.test(W), "it goes away when nothing is playing")
 
@@ -29,13 +31,14 @@ assert.ok(/LM\.observe\(win\.clk, polled/.test(W) && /p\.positionChanged\(\)/.te
 assert.ok(!/LM\.retune/.test(W), "the old averaging clock is gone")
 assert.ok(/LM\.clockReset\(0, Date\.now\(\)\)/.test(W) && /LM\.clockReset\(LM\.estimate\(win\.clk, now, !win\.playing\), now\)/.test(W), "a new song and a pause / resume reset the clock's history")
 assert.ok(/interval: 250/.test(W))
-assert.ok(/FrameAnimation\s*\{\s*running: win\.live && \(win\.demo \|\| win\.playing\)/.test(W), "frames only run while something moves")
+assert.ok(/FrameAnimation\s*\{\s*running: win\.live && (win\.animating && )?\(win\.demo \|\| win\.playing\)/.test(W), "frames only run while something moves")
 assert.ok(/LyricsService\.syncTotal \/ 1000/.test(W), "the nudges (the player's and this song's) are applied")
 assert.ok(/LM\.pollTrust\(/.test(W), "a position that does not move is not trusted")
 assert.ok(/readonly property string identSig/.test(W) && /onIdentSigChanged/.test(W) && !/onTrackSigChanged: \{\s*win\.clk/.test(W), "the clock restarts for a new song, not when the length arrives")
 assert.ok(/onPlayingChanged:[\s\S]*?LM\.estimate\(win\.clk, now, !win\.playing\)/.test(W), "pause / resume keeps the clock's place even without a position from the player")
 assert.ok(/LyricsKey\s*\{\s*label: "<< earlier"[\s\S]*?LyricsService\.nudge\(100\)/.test(W) && /LyricsService\.nudge\(-100\)/.test(W) && /LyricsService\.setTrackOffset\(0\)/.test(W), "the sync keys")
-assert.ok(/keysOn: hover\.hovered && !EditMode\.active && cardMask\.grab/.test(W), "the keys show when pointed at, not while editing")
+// (also while Lock all is on, since 17a76d4: the sync keys must stay reachable)
+assert.ok(/keysOn: hover\.hovered && !EditMode\.active\b/.test(W), "the keys show when pointed at, not while editing")
 assert.ok(/versionDiff/.test(W), "the tag says when the lyrics are for another cut")
 assert.ok(/LM\.cursor\(win\.lines, win\.clockT, /.test(W) && /d: slot\.index - win\.cursorV/.test(W), "the lines follow the cursor")
 assert.ok(/active: Math\.abs\(slot\.index - win\.base\) <= 2/.test(W), "only the lines near the middle are built")
@@ -149,7 +152,7 @@ console.log("lyrics_source_test: all checks passed")
         assert.ok(new RegExp("function " + fn + "\\(ctx, cb\\)").test(svc), fn + " exists")
     }
     assert.ok(/api\.betterlyrics\.org/.test(svc) && /lyrics-api\.boidu\.dev/.test(svc), "Boidu: the new address, then the old one")
-    assert.ok(/"&a=" \+ encodeURIComponent\(c\.artist\)/.test(svc) && /"&al=" \+/.test(svc) && /"&d=" \+ Math\.round\(ctx\.length\)/.test(svc), "Boidu is sent the song, the artist, the album and the length")
+    assert.ok(/"&a=" \+ encodeURIComponent\(c\.artist\)/.test(svc) && /"&al=" \+/.test(svc) && /"&d=" \+ (Math\.round\(ctx\.length\)|secs)/.test(svc), "Boidu is sent the song, the artist, the album and the length")
     assert.ok(/LM\.ttmlToLrc\(o\.ttml\)/.test(svc) && /trusted:/.test(svc) && /trusted: res\.trusted === true/.test(svc), "its TTML is read, and a sure match is trusted")
     assert.ok(/api-lyrics\.simpmusic\.org/.test(svc) && /LM\.simpmusicPick\(/.test(svc) && /LM\.videoIdOf\(ctx\.url\)/.test(svc), "SimpMusic by the video id")
     assert.ok(/WEB_REMIX/.test(svc) && /ANDROID_MUSIC/.test(svc) && /LM\.ytmLyricsBrowseId\(j\)/.test(svc) && /LM\.ytmTimedLyrics\(j2\)/.test(svc), "YouTube Music: /next -> lyrics tab -> /browse")
@@ -161,6 +164,7 @@ console.log("lyrics_source_test: all checks passed")
     assert.ok(/LyricsService\.setWords\(!LyricsService\.wordsOn\)/.test(sets), "and the word-by-word switch")
     assert.ok(/note: line\.modelData\.hint/.test(P), "the picker shows each provider's hint")
     // old cache entries kept as line-synced are asked once more
-    assert.ok(/readonly property int cacheRev: 2/.test(svc) && /rev: root\.cacheRev/.test(svc) && /\(got\.rev \|\| 0\) < root\.cacheRev/.test(svc), "an older line-synced cache entry is asked again once")
+    // (since 8aa76f0: every play of a cached song that isn't word by word asks again, not just once)
+    assert.ok(/rev: root\.cacheRev/.test(svc) && /source === "cache" && got\.words !== "yes"[\s\S]{0,120}root\.gather\(ctx\)/.test(svc), "a kept line-synced text is asked again; a word-by-word one is final")
     console.log("lyrics sources (boidu first): ok")
 }

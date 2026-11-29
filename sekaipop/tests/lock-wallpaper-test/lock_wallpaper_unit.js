@@ -50,6 +50,7 @@ function make(screens) {
     const ids = { saver, screensSaver,
         lockSaver: { save: p => log.lockSaves.push(p) },
         lockScreensSaver: { saveAll: () => log.lockScreenSaves++ },
+        HookService: { emit: () => {} },   // the user's shell hooks (hooks.wallpaper / hooks.lockWallpaper)
         SettingsService: { set: (k, v) => { settings[k] = v; if (k === "wallpaper.perMonitor") root.__perChanged(); if (k === "wallpaper.separateLock") root.__lockChanged(); } } };
     const names = ["pathFor", "pinMissing", "adoptMain", "forgetScreenPicks", "applyWallpaper", "setWallpaper", "setPerMonitor",
         "forgetLockScreenPicks", "lockPathFor", "seedLock", "adoptMainLock", "setSeparateLock",

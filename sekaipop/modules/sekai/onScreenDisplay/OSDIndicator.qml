@@ -145,6 +145,7 @@ Pill {
         width: root.plateW
         height: root.plateFace + mt.shadowOffset
         pressed: root.pulse
+        fingerDown: false
 
         colorTop: root.showsMuted ? Qt.lighter(root.mutedColor, 1.16)
             : (root.over ? Qt.lighter(root.overColor, 1.16) : mt.accentMint)
@@ -166,6 +167,7 @@ Pill {
             shadowDy: 3
             fillColor: mt.chipFill
             pressed: root.pulse
+            fingerDown: false
 
             MaterialIcon {
                 anchors.centerIn: parent

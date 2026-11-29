@@ -124,6 +124,9 @@ Item {
     property bool warpConnecting: false
     property bool warpInstalled: true
     property bool keyboardOn: false
+    // The keystroke overlay (services/KeystrokeService.qml); "Denied" when the password was cancelled.
+    property bool keystrokesOn: false
+    property string keystrokesError: ""
     property string powerProfileName: "balanced"
     property bool musicListening: false
     property bool antiFlashbangOn: false
@@ -294,6 +297,8 @@ Item {
     signal easyEffectsToggled()
     signal warpToggled()
     signal keyboardToggled()
+    signal keystrokesToggled()
+    signal keystrokesSetupRequested()
     signal powerProfileCycled()
     signal musicRecognitionToggled()
     signal antiFlashbangToggled()
@@ -1210,6 +1215,7 @@ Item {
         case "musicRecognition": return "Music Recognition"
         case "antiFlashbang": return "Anti-Flashbang"
         case "idle": return "Idle & Sleep"
+        case "keystrokes": return "Keystrokes"
         }
         return ""
     }
@@ -1228,6 +1234,7 @@ Item {
         case "easyEffects": return face.easyEffectsOn
         case "warp": return face.warpOn || face.warpConnecting
         case "keyboard": return face.keyboardOn
+        case "keystrokes": return face.keystrokesOn
         case "powerProfile": return face.powerProfileName === "performance"
         case "musicRecognition": return face.musicListening
         case "antiFlashbang": return face.antiFlashbangOn
@@ -1253,6 +1260,7 @@ Item {
         case "screenSnip": return "Tap"
         case "colorPicker": return "Tap"
         case "keyboard": return face.keyboardOn ? "ON" : "OFF"
+        case "keystrokes": return face.keystrokesError !== "" ? face.keystrokesError : (face.keystrokesOn ? "ON" : "OFF")
         case "powerProfile": return face.powerProfileName === "saver" ? "Saver" : (face.powerProfileName === "performance" ? "Performance" : "Balanced")
         case "musicRecognition": return face.musicListening ? "Listening…" : "Tap"
         case "antiFlashbang": return face.antiFlashbangLevel === 1 ? "Weak" : (face.antiFlashbangLevel === 2 ? "Strong" : "OFF")
@@ -1285,6 +1293,7 @@ Item {
         case "musicRecognition": return "music_cast"
         case "antiFlashbang": return "flash_off"
         case "idle": return "lock_clock"
+        case "keystrokes": return "key_minimalistic_square"
         }
         return ""
     }
@@ -1311,6 +1320,7 @@ Item {
         case "easyEffects": face.easyEffectsToggled(); break
         case "warp": face.warpToggled(); break
         case "keyboard": face.keyboardToggled(); break
+        case "keystrokes": face.keystrokesToggled(); break
         case "powerProfile": face.powerProfileCycled(); break
         case "musicRecognition": face.musicRecognitionToggled(); break
         case "antiFlashbang": face.antiFlashbangToggled(); break
@@ -1350,6 +1360,9 @@ Item {
         } else if (id === "nightLight") {
             face.closeDialogs()
             face.nightLightDialogOpen = true
+        } else if (id === "keystrokes") {
+            face.panelCloseRequested()
+            face.keystrokesSetupRequested()
         } else if (id === "microphone" || id === "speaker") {
             face.closeDialogs()
             face.audioDialogKind = id
@@ -2053,7 +2066,7 @@ Item {
                 width: 526
                 // Collapsed: the card (plus a sliver of the stack behind it
                 // for a group). Open: the card, then its dropdown.
-                height: headerH + (open ? 7 + childCol.implicitHeight : (group ? 8 : 0))
+                height: headerH + (open ? 7 + childCol.implicitHeight : (group ? 13 : 0))
                 clip: true
                 Behavior on height {
                     NumberAnimation {
@@ -2071,31 +2084,44 @@ Item {
                 property real peekShow: row.open ? 0 : 1
                 Behavior on peekShow { NumberAnimation { duration: 150 } }
 
-                // Both pieces of the stack follow the card (head.slideX /
-                // slideOpacity) when it is swiped, springs back, or slides
-                // out for "Clear all", so no gray is left behind.
-                Rectangle {
-                    visible: row.group
-                    opacity: row.peekShow * head.slideOpacity
-                    x: 9 + head.slideX
-                    y: row.headerH - 30
-                    width: 508
-                    height: 35
-                    radius: 16.5
-                    color: row.peekTone
-                    antialiasing: true
-                }
+                // The deck behind a collapsed group's card: one or two real cards (outline,
+                // hard shadow straight down), each knocked a little askew, as if the
+                // notifications were dealt onto the phone. Both follow the card
+                // (head.slideX / slideOpacity) when it is swiped, springs back, or slides
+                // out for "Clear all", so nothing is left behind.
+                Repeater {
+                    model: row.group ? Math.min(2, row.groupCount - 1) : 0
 
-                Rectangle {
-                    visible: row.group
-                    opacity: row.peekShow * head.slideOpacity
-                    x: 18 + head.slideX
-                    y: row.headerH - 30
-                    width: 490
-                    height: 38
-                    radius: 16.5
-                    color: Qt.darker(row.peekTone, 1.06)
-                    antialiasing: true
+                    delegate: Item {
+                        required property int index
+                        // index 0 is the card right under the top one
+                        readonly property real inset: 9 + index * 9
+                        opacity: row.peekShow * head.slideOpacity
+                        x: inset + head.slideX
+                        y: row.headerH - 30 + index * 3
+                        z: -1 - index
+                        width: 526 - inset * 2
+                        height: 38
+                        rotation: index === 0 ? -0.8 : 1.1
+
+                        Rectangle {
+                            y: mt.shadowOffset - 1
+                            width: parent.width
+                            height: parent.height
+                            radius: 16.5
+                            color: mt.pLineShadow
+                            antialiasing: true
+                        }
+                        Rectangle {
+                            width: parent.width
+                            height: parent.height
+                            radius: 16.5
+                            color: index === 0 ? row.peekTone : Qt.darker(row.peekTone, 1.06)
+                            border.width: 2
+                            border.color: mt.pLine
+                            antialiasing: true
+                        }
+                    }
                 }
 
                 NotificationCard {
@@ -2137,6 +2163,8 @@ Item {
                 // dismissable on its own.
                 Column {
                     id: childCol
+                    // under the top card, so the dealt cards come out from beneath it
+                    z: -1
                     x: 14
                     y: row.headerH + 7
                     spacing: 7
@@ -2147,7 +2175,23 @@ Item {
                         model: row.open ? face.groupItems(row.gid) : []
 
                         delegate: NotificationCard {
+                            id: dealt
                             required property var modelData
+                            required property int index
+
+                            // Fanned out of the deck: each card starts stacked under the
+                            // header, a little askew, and is dealt down to its place,
+                            // one after another with an overshoot.
+                            property real dealK: 0
+                            transform: [
+                                Rotation { origin.x: dealt.width / 2; origin.y: 0; angle: (1 - dealt.dealK) * (dealt.index % 2 === 0 ? -3 : 3) },
+                                Translate { y: -(1 - dealt.dealK) * (dealt.index + 1) * (dealt.height + 7) }
+                            ]
+                            SequentialAnimation {
+                                running: true
+                                PauseAnimation { duration: dealt.index * 45 }
+                                NumberAnimation { target: dealt; property: "dealK"; to: 1; duration: 320; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
+                            }
 
                             key: modelData.key
                             app: modelData.app

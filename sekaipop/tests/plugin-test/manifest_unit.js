@@ -18,8 +18,11 @@ assert.strictEqual(r.ok, true)
 assert.deepStrictEqual(r.plugin, {
     id: "hello", name: "Hello", version: "1.0.0", api: 1, description: "", icon: "extension",
     frame: true, cloneable: true, settings: {}, secrets: {}, settingsInfo: {}, groups: [],
-    bar: null, files: { widget: true, bar: false, popup: false, service: false }
+    bar: null, files: { widget: true, bar: false, popup: false, service: false }, presetSettings: []
 }, "no file list (an older scan) reads as a desktop widget alone")
+
+// presetSettings: only declared settings stay
+assert.deepStrictEqual(parse(Object.assign({}, good, { settings: { a: "", b: 1 }, presetSettings: ["a", "nope", 3] })).plugin.presetSettings, ["a"])
 r = parse(Object.assign({}, good, { icon: "waving_hand", frame: false, cloneable: false, description: "d", name: "  Hi  " }))
 assert.deepStrictEqual([r.plugin.icon, r.plugin.frame, r.plugin.cloneable, r.plugin.description, r.plugin.name],
     ["waving_hand", false, false, "d", "Hi"])

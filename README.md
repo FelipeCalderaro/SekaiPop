@@ -260,6 +260,7 @@ It is read-only: it lists what is installed and what is missing, and changes not
 | `--spotify ask\|yes\|no` | The Spotify theme (Spicetify from the AUR). Default ask; `--yes` alone means no |
 | `--discord ask\|yes\|no` | The Discord theme (downloads the official Vencord installer). Default ask; `--yes` alone means no |
 | `--sddm ask\|yes\|no` | SekaiPop's SDDM login screen. Default ask; `--yes` alone means no. `--restore-sddm` takes it out |
+| `--shell link` | Make `~/.config/quickshell/sekaipop` a link to this checkout instead of a copy: edits are live (Quickshell reloads on a change), no reinstall after each one. The copy that was there is kept as `.bak-<time>`. For working on the shell: `./install.sh --shell link --plugins link` |
 | `--plugins copy` | Copy the bundled plugins (`plugins/`) into `~/.config/sekaipop/plugins` (default). A plugin folder that is replaced is moved to `~/.config/sekaipop/plugins.sekaipop-backup-<time>/` first; plugins you added yourself or installed from Settings are never touched |
 | `--plugins link` | Link the bundled plugins to this checkout instead (for a checkout you keep and edit) |
 | `--plugins skip` | Leave the plugins folder alone |
@@ -268,6 +269,8 @@ It is read-only: it lists what is installed and what is missing, and changes not
 | `--rice DIR` | Install a different copy of the `sekaipop` folder |
 | `--restore` | Put back the Hyprland config backed up by the last run |
 | `-- <options>` | Pass options on to `install-deps.sh` |
+
+Working on the shell: `./install.sh --shell link --plugins link` once, then edit the checkout (changes are live), and `sh sekaipop/tests/run.sh` runs every test (`-q` for failures only, or a word to run only matching tests). `sh sekaipop/tests/headless/run.sh` draws a component in a throwaway Hyprland, never touching your session.
 
 `install-deps.sh` extras (pass them after `--`): `--core-only`, `--with-optional`, `--no-desktop-layer`, `--gpu amd|intel|nvidia|skip`, `--ddc`, `--file-manager dolphin|thunar|none`, `--no-update`, `--no-aur`.
 
@@ -375,6 +378,7 @@ To change one, open **Settings > Hyprland > Keybinds** (or `qs -c sekaipop ipc c
 | <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> | Record region (add <kbd>Alt</kbd> to record with sound) |
 | <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd> | Colour picker |
 | <kbd>Super</kbd> + <kbd>V</kbd> / <kbd>Super</kbd> + <kbd>.</kbd> | Clipboard history / emoji |
+| <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> | **New:** password manager on the phone (docs/PASSWORDS.md) |
 | <kbd>Super</kbd> + <kbd>-</kbd> / <kbd>Super</kbd> + <kbd>=</kbd> | Zoom out / in |
 | <kbd>Super</kbd> + <kbd>Enter</kbd> / <kbd>E</kbd> / <kbd>W</kbd> / <kbd>C</kbd> / <kbd>X</kbd> | Terminal / file manager / browser / code editor / text editor |
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Esc</kbd> | Task manager |
@@ -384,9 +388,10 @@ To change one, open **Settings > Hyprland > Keybinds** (or `qs -c sekaipop ipc c
 | Keys | Action |
 |---|---|
 | <kbd>Super</kbd> + <kbd>Q</kbd> | Close window |
-| <kbd>Super</kbd> + arrows / <kbd>Super</kbd> + <kbd>Shift</kbd> + arrows | Focus / move window in that direction |
+| <kbd>Super</kbd> + arrows / <kbd>Super</kbd> + <kbd>Shift</kbd> + arrows | Focus / move window in that direction (a floating window: focus the floating window that way / slide it 60 px, held to keep going) |
+| <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd> | **New:** focus between the floating windows and the tiled ones |
 | <kbd>Super</kbd> + <kbd>F</kbd> / <kbd>Super</kbd> + <kbd>D</kbd> | Fullscreen / maximize |
-| <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>Space</kbd> / <kbd>Super</kbd> + <kbd>P</kbd> | Float or tile / pin window |
+| <kbd>Super</kbd> + <kbd>Space</kbd> / <kbd>Super</kbd> + <kbd>P</kbd> | Float or tile / pin window |
 | <kbd>Super</kbd> + <kbd>1</kbd> ... <kbd>0</kbd> | Go to workspace 1-10 |
 | <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>1</kbd> ... <kbd>0</kbd> | Send the window to workspace 1-10 |
 | <kbd>Ctrl</kbd> + <kbd>Super</kbd> + <kbd>←</kbd> / <kbd>→</kbd> | Workspace left / right |
@@ -397,7 +402,7 @@ To change one, open **Settings > Hyprland > Keybinds** (or `qs -c sekaipop ipc c
 
 | Keys | Action |
 |---|---|
-| <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> / <kbd>N</kbd> / <kbd>B</kbd> | Play-pause / next / previous |
+| <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>O</kbd> / <kbd>N</kbd> / <kbd>B</kbd> | Play-pause / next / previous |
 | <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd> / <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>M</kbd> | Mute speaker / microphone |
 
 Volume and brightness keys go through the shell's on-screen display.

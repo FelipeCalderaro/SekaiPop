@@ -102,6 +102,9 @@ Item {
                 font.letterSpacing: 1.5
             }
 
+            // the shell's one wheel feel (Theme.wheelStep), like every other list
+            WheelScroll { scroller: list }
+
             ListView {
                 id: list
                 x: 14

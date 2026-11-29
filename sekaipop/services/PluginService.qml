@@ -107,8 +107,26 @@ Singleton {
         const out = []
         for (const f of root.widgetPlugins) {
             const st = root.states[f.plugin.id]
-            if (st && st.loaded)
+            if (!st || !st.loaded)
+                continue
+            const keys = f.plugin.presetSettings || []
+            if (keys.length === 0) {
                 out.push({ id: st.widgetId, service: st, skip: ["settings"] })
+                continue
+            }
+            // It carries some settings (`presetSettings`): its own capture / wear, and a preset
+            // saved before it did wears them as the manifest's defaults (`before`).
+            const defaults = {}
+            for (const k of keys)
+                defaults[k] = f.plugin.settings[k]
+            out.push({
+                id: st.widgetId,
+                service: st,
+                skip: ["settings"],
+                before: { look: defaults },
+                capture: () => st.presetPart(),
+                wear: part => st.wearPresetPart(part)
+            })
         }
         return out
     }

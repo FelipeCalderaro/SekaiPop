@@ -53,3 +53,40 @@ setting also writes a user-level `~/.local/share/sounds/freedesktop/` holding on
 `/usr/share/sounds/freedesktop`, so that bell changes and every other sound stays the system's.
 *Default* removes it. A `freedesktop` folder of your own there is left alone. **Try it** plays the
 bell the way Hyprland does.
+
+
+## Click sounds (keycap sounds)
+
+Settings > General > Sounds > **Click sounds** (`sound.ui`, `sound.uiVolume`). The shell's own
+blocks make a sound at the moment their motion lands, so the sound and the picture agree:
+
+Only the shell's own buttons click, and only under a pointer press: a key that goes down because
+its window got the focus, its popup is open or the keyboard pulsed it makes no sound, and nothing
+on a phone (Quick Panel, Settings, launcher, password phone) ever does.
+
+| Event | When | Where it is called |
+| --- | --- | --- |
+| press | a cap drops onto its shadow under the pointer | `Pill.qml` `fingerDown` (defaults to `pressed`; a pill whose `pressed` also shows a state sets it to the press alone) |
+| tick | a segmented switch's thumb overshoots after a click | `SegmentSwitch.qml` |
+| pop | a bar popup grows out of its pill | `SekaiPopup.qml` |
+| buzz / swallow | the clipboard printer starts / its receipt is torn off | `DockClipboardCard.qml` |
+
+A phone marks its items with `phoneScreen: true` (`PhoneBody.qml`, the Quick Panel's stage);
+`UiSounds.onPhone(item)` keeps them quiet.
+
+Sets: **Auto** (each unit theme has its own: Virtual Singer crystal, MORE MORE JUMP! bubbly,
+Nightcord lo-fi, Wonderlands×Showtime chip, the rest thock), Thock, Bubbly, Lo-fi, Chip, Crystal,
+Off. They play through `pw-play` on a stream of their own (`SekaiPop clicks`), a burst of the same
+event inside 35 ms plays once, and nothing plays during Game Mode.
+
+**Two volumes.** *Click volume* is the clicks' own. *Notification sounds* (Settings > General >
+Sounds) is the system's volume for notification and alert sounds (the "event" role WirePlumber keeps
+per role: popups, the bell, other apps' alerts), set by `scripts/theming/event-volume.sh get|set`.
+The clicks used to play through Qt's `SoundEffect`, which plays as an event sound, so with
+notification sounds turned down in a mixer the clicks went silent too; now one never affects the
+other. `ipc call sound eventVolume` / `setEventVolume <0-100>`.
+
+The WAVs in `sekaipop/assets/sounds/ui/<set>/` are synthesised, not recorded:
+`python3 sekaipop/scripts/theming/ui-sounds.py` rewrites them; change a set's pitch, wave, grit or
+tail there. `node sekaipop/tests/feel-test/feel_unit.js` checks every set has every event.
+

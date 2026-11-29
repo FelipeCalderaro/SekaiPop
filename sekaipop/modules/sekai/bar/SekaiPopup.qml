@@ -193,6 +193,7 @@ Scope {
                 settleTimer.stop()
                 host.settling = false
                 popIn.restart()
+                UiSounds.pop()
             } else {
                 popIn.stop()
                 swallow.restart()

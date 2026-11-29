@@ -44,11 +44,13 @@ Singleton {
         function onLoadedChanged() {
             root.started = SettingsService.loaded
             root.refresh()
+            root.refreshEvent()
         }
     }
     Component.onCompleted: {
         root.started = SettingsService.loaded
         root.refresh()
+        root.refreshEvent()
     }
 
     Process {
@@ -69,9 +71,32 @@ Singleton {
         stdout: StdioCollector { onStreamFinished: root.status = text.trim() }
     }
 
+    // ===== notification sounds' volume (scripts/theming/event-volume.sh) =====
+    // The system's volume for notification / alert sounds (WirePlumber keeps it per role). The
+    // click sounds have their own (`sound.uiVolume`, UiSounds.qml). -1 = not known yet.
+    readonly property string eventScript: Directories.script("theming/event-volume.sh")
+    property int eventVolume: -1
+    function refreshEvent() { eventGet.running = false; eventGet.running = true }
+    // A slider calls this on every move: the last value is set once it rests a moment.
+    function setEventVolume(pct) {
+        root.eventVolume = pct
+        eventSoon.restart()
+    }
+    Timer { id: eventSoon; interval: 250; onTriggered: eventSet.exec(["sh", root.eventScript, "set", String(root.eventVolume)]) }
+    Process {
+        id: eventGet
+        command: ["sh", root.eventScript, "get"]
+        stdout: StdioCollector {
+            onStreamFinished: { const n = parseInt(text); root.eventVolume = isFinite(n) ? n : 100 }
+        }
+    }
+    Process { id: eventSet; onExited: root.refreshEvent() }
+
     IpcHandler {
         target: "sound"
         function play(): void { root.play() }
         function status(): string { return root.status }
+        function eventVolume(): string { return String(root.eventVolume) }
+        function setEventVolume(pct: int): void { root.setEventVolume(Math.max(0, Math.min(100, pct))) }
     }
 }

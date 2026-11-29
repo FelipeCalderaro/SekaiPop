@@ -93,6 +93,10 @@ hl.bind("SUPER + SHIFT + C", hl.dsp.exec_cmd("hyprpicker -a"),
 --# "clip " / "emoji " in its search). These open Apps with the card already up, over IPC, so there is
 --# no typing and no timing involved; press the key again to put the phone away.
 --# Also available: `launcherphone mode calc|color|web` (open) and `toggleMode ...` (open / close).
+-- The password manager on the sideways phone: search your vault (Settings > General > Passwords),
+-- then type the login into the window you were in, or copy it (docs/PASSWORDS.md).
+hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd(ipcCall .. "password toggleBrowse"),
+    { description = "Utilities: Password manager" })
 hl.bind("SUPER + V", hl.dsp.exec_cmd(ipcCall .. "launcherphone toggleMode clip"),
     { description = "Utilities: Clipboard history" })
 hl.bind("SUPER + Period", hl.dsp.exec_cmd(ipcCall .. "launcherphone toggleMode emoji"),
@@ -136,7 +140,8 @@ hl.bind("SUPER + SHIFT + ALT + mouse:276", hl.dsp.exec_cmd(mediaNextCommand),
     { description = "Media (more): Next track" })
 hl.bind("SUPER + SHIFT + B", hl.dsp.exec_cmd("playerctl previous"),
     { locked = true, description = "Media: Previous track" })
-hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd("playerctl play-pause"),
+-- (Play / pause moved here from Super + Shift + P, which opens the passwords now.)
+hl.bind("SUPER + SHIFT + O", hl.dsp.exec_cmd("playerctl play-pause"),
     { locked = true, description = "Media: Play/pause media" })
 hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
@@ -157,24 +162,115 @@ hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true, description =
 hl.bind("SUPER + mouse:274", hl.dsp.window.drag(), { mouse = true, description = "Windows (more): Move window" })
 hl.bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true, description = "Windows: Resize window" })
 --#/# bind = SUPER + ←/↑/→/↓,, -- Focus in direction
+-- From a floating window the arrows go to the floating window in that direction (by where the
+-- windows sit, hypr/hyprland/lib/float_focus.lua); from a tiled one they are Hyprland's own
+-- movefocus. Past the last floating window in a direction, the monitor that way gets the focus.
+-- (a missing or broken helper leaves the plain movefocus keys)
+local okFf, floatFocus = pcall(require, "hyprland.lib.float_focus")
+-- After a key moved the focus: the cursor goes to the top centre of the window that has it (or
+-- the middle of an empty monitor). Hyprland's own warp is off (general.lua cursor.no_warps), so
+-- every bind that moves the focus calls this. `before` = the window focused before, by address.
+local function activeAddress()
+    local w = hl.get_active_window()
+    return w and tostring(w.address) or ""
+end
+function warpToFocus(before)
+    local w = hl.get_active_window()
+    if w and tostring(w.address) == before then return end
+    local x, y
+    if w and w.at and w.size then
+        if okFf then x, y = floatFocus.topCentre(w.at.x, w.at.y, w.size.x, w.size.y, 20)
+        else x, y = math.floor(w.at.x + w.size.x / 2), math.floor(w.at.y + 20) end
+    else
+        local m = hl.get_active_monitor()
+        if not m then return end
+        local a = okFf and floatFocus.area(m) or { x = m.x, y = m.y, w = m.width, h = m.height }
+        x, y = math.floor(a.x + a.w / 2), math.floor(a.y + a.h / 2)
+    end
+    hl.dispatch(hl.dsp.cursor.move({ x = x, y = y }))
+end
+local function focusDir(dir)
+    return function()
+        local before = activeAddress()
+        if not okFf then
+            hl.dispatch(hl.dsp.focus({ direction = dir }))
+            warpToFocus(before)
+            return
+        end
+        local cur = hl.get_active_window()
+        if cur and cur.floating and (cur.fullscreen or 0) == 0 then
+            local wins = floatFocus.plain(hl.get_windows(), cur.workspace, cur.monitor)
+            local floating, me = {}, nil
+            for _, w in ipairs(wins) do
+                if w.floating then floating[#floating + 1] = w end
+                if w.win.address == cur.address then me = w end
+            end
+            local target = floatFocus.pick(floating, me, dir)
+            -- none that way: on to the monitor in that direction (nothing with one monitor),
+            -- not into the tiled windows or a floating one the direction rule left out
+            hl.dispatch(target and hl.dsp.focus({ window = target.win }) or hl.dsp.focus({ monitor = dir }))
+            warpToFocus(before)
+            return
+        end
+        hl.dispatch(hl.dsp.focus({ direction = dir }))
+        warpToFocus(before)
+    end
+end
 for i = 1, 4 do
     local arrowkey = { "Left", "Right", "Up", "Down" }
     local focusdir = { "l", "r", "u", "d" }
-    hl.bind("SUPER + " .. arrowkey[i], hl.dsp.focus({ direction = focusdir[i] }),
+    hl.bind("SUPER + " .. arrowkey[i], focusDir(focusdir[i]),
         { description = "Windows: Focus window in direction" })
 end
 for i = 1, 2 do
     local arrowkey = { "code:34", "code:35" } -- the US [ and ] spots, in any layout
     local focusdir = { "l", "r" }
-    hl.bind("SUPER + " .. arrowkey[i], hl.dsp.focus({ direction = focusdir[i] }),
+    hl.bind("SUPER + " .. arrowkey[i], focusDir(focusdir[i]),
         { description = "Windows (more): Focus window left/right" })
 end
+-- Between the floating windows and the tiled ones on this workspace: each side's window used last.
+if okFf then
+    hl.bind("SUPER + SHIFT + Space", function()
+        local cur = hl.get_active_window()
+        local ws = cur and cur.workspace or (hl.get_active_monitor() or {}).active_workspace
+        local mon = cur and cur.monitor or hl.get_active_monitor()
+        local wins = floatFocus.plain(hl.get_windows(), ws, mon)
+        local me = nil
+        for _, w in ipairs(wins) do
+            if cur and w.win.address == cur.address then me = w end
+        end
+        local target = floatFocus.other(wins, me)
+        if target then
+            hl.dispatch(hl.dsp.focus({ window = target.win }))
+            warpToFocus(cur and tostring(cur.address) or "")
+        end
+    end, { description = "Windows: Toggle focus between floating and tiled windows" })
+end
 --#/# bind = SUPER + SHIFT, ←/↑/→/↓,, -- Move in direction
+-- A floating window is nudged floatMoveStep px that way (held: it keeps going), never under the
+-- bar or off the monitor; already at that edge, Hyprland's move carries it to the monitor that
+-- way. A tiled window swaps places in the layout, as before.
+local function moveDir(dir)
+    if not okFf then return hl.dsp.window.move({ direction = dir }) end
+    return function()
+        local cur = hl.get_active_window()
+        local mon = cur and cur.floating and (cur.fullscreen or 0) == 0 and (cur.monitor or hl.get_active_monitor())
+        if mon then
+            local x, y, moved = floatFocus.nudge({ x = cur.at.x, y = cur.at.y, w = cur.size.x, h = cur.size.y },
+                dir, floatMoveStep or 60, floatFocus.area(mon))
+            if moved then
+                hl.dispatch(hl.dsp.window.move({ x = x, y = y, window = cur }))
+                return
+            end
+        end
+        hl.dispatch(hl.dsp.window.move({ direction = dir }))
+    end
+end
 for i = 1, 4 do
     local arrowkey = { "Left", "Right", "Up", "Down" }
     local focusdir = { "l", "r", "u", "d" }
-    hl.bind("SUPER + SHIFT + " .. arrowkey[i], hl.dsp.window.move({ direction = focusdir[i] }),
-        { description = "Windows: Move window in direction" })
+    hl.bind("SUPER + SHIFT + " .. arrowkey[i], moveDir(focusdir[i]),
+        { repeating = true, description = "Windows: Move window in direction" })
 end
 
 hl.bind("ALT + F4",
@@ -193,7 +289,7 @@ hl.bind("SUPER + code:47", hl.dsp.layout("splitratio -0.1"),
 hl.bind("SUPER + code:48", hl.dsp.layout("splitratio +0.1"),
     { repeating = true, description = "Windows: Adjust split ratio" })
 --# Positioning mode
-hl.bind("SUPER + ALT + Space", hl.dsp.window.float({ action = "toggle" }), { description = "Windows: Float/Tile" })
+hl.bind("SUPER + Space", hl.dsp.window.float({ action = "toggle" }), { description = "Windows: Float/Tile" })
 hl.bind("SUPER + D", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }),
     { description = "Windows: Maximize" })
 hl.bind("SUPER + F", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }),
@@ -205,7 +301,7 @@ hl.bind("SUPER + P", hl.dsp.window.pin(), { description = "Windows: Pin window" 
 --# Send to workspace (1..10). The shell's bar shows workspaces 1..N, so these are plain numbers.
 --# On a layout where number keys are not 1..0, add `SUPER + code:10`.. in custom/keybinds.lua (`wev` prints the codes).
 for i = 1, 10 do
-    hl.bind("SUPER + ALT + " .. (i % 10), function()
+    hl.bind("SUPER + SHIFT + " .. (i % 10), function()
         hl.dispatch(hl.dsp.window.move({ workspace = i, follow = false }))
     end, { description = "Windows: Send to workspace # (1-10)" })
 end
@@ -291,6 +387,8 @@ if okMd then
             if not target then return end
             hl.dispatch(hl.dsp.workspace.move({ workspace = ws.id, monitor = target }))
             hl.dispatch(hl.dsp.focus({ monitor = target }))
+            -- the cursor follows (Hyprland's own warp is off): onto the moved workspace's window
+            if warpToFocus then warpToFocus("") end
         end, { description = "Workspaces: Move workspace to monitor in direction" })
     end
 end

@@ -1189,6 +1189,46 @@ PanelWindow {
                         : stackDesign
                 }
 
+                // ===== the unit greeting (GreetingService, `greet.enabled`) =====
+                // A tilted sticker that grows out of the card's top-right corner once per
+                // session and is swallowed back into it. Only the main clock, not its clones.
+                Timer {
+                    running: !win.clone && win.placed && win.reveal >= 1 && !EditMode.active && !GreetingService.done
+                    interval: 900
+                    onTriggered: GreetingService.ready()
+                }
+                Pill {
+                    id: greet
+                    z: 3
+                    property real k: 0
+                    readonly property bool on: GreetingService.showing && !win.clone && !EditMode.active
+                    onOnChanged: on ? greetPop.restart() : greetSwallow.restart()
+                    NumberAnimation { id: greetPop; target: greet; property: "k"; to: 1; duration: 340; easing.type: Easing.OutBack; easing.overshoot: 1.6 }
+                    NumberAnimation { id: greetSwallow; target: greet; property: "k"; to: 0; duration: 170; easing.type: Easing.InCubic }
+                    visible: k > 0.001
+                    clicks: false
+                    width: greetText.implicitWidth + 32
+                    height: 30 + mt.shadowOffset
+                    x: card.width - width * 0.75
+                    y: -height * 0.55
+                    rotation: -4
+                    scale: k
+                    transformOrigin: Item.BottomLeft
+                    ringWidth: 5
+                    fillColor: mt.accentMint
+
+                    Text {
+                        id: greetText
+                        anchors.centerIn: parent
+                        text: GreetingService.text
+                        color: mt.colBorder
+                        font.family: mt.fontFamily
+                        font.pixelSize: 13
+                        font.weight: Font.ExtraBold
+                        font.styleName: mt.fontStyleBold
+                    }
+                }
+
                 // ===== 0 KEYS =====
                 Component {
                     id: keysDesign

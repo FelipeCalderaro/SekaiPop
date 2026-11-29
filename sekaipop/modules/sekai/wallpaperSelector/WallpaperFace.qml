@@ -302,7 +302,7 @@ Item {
         id: files
         folder: WallpaperService.directoryUrl
         nameFilters: ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.bmp",
-                      "*.mp4", "*.webm", "*.mkv", "*.mov", "*.avi"]
+                      "*.mp4", "*.webm", "*.mkv", "*.mov", "*.avi", "*.gif"]
         showDirs: false
         sortField: FolderListModel.Name
 

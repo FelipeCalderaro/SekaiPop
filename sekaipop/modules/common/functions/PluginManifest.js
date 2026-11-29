@@ -50,7 +50,7 @@ function readFiles(list) {
 // `plugin` is the manifest with every optional field filled in, so nothing downstream has
 // to guess:
 //   { id, name, version, api, description, icon, frame, cloneable, settings, secrets,
-//     settingsInfo, groups, bar, files }
+//     settingsInfo, groups, bar, files, presetSettings }
 // `bar` is { label, icon } for a plugin with an entry in the bar, null otherwise.
 // `code` says what kind of problem `error` is, so Settings can say it in plain words and name
 // who has to fix it (PluginForm.skipInfo) without matching the message's text:
@@ -156,7 +156,12 @@ function parse(text, folder, fileList) {
             settingsInfo: readSettingsInfo(m.settingsInfo, settings),
             groups: readGroups(m.groups),
             bar: bar,
-            files: files
+            files: files,
+            // Settings that are part of the desktop's look, carried by a desktop preset with the
+            // widget's spot (PluginState.presetPart). Read leniently: only declared keys stay.
+            presetSettings: Array.isArray(m.presetSettings)
+                ? m.presetSettings.filter(function (k) { return typeof k === "string" && k in settings })
+                : []
         }
     }
 }

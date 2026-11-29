@@ -4,7 +4,7 @@ const fs = require("fs")
 const path = require("path")
 const read = f => fs.readFileSync(path.join(__dirname, "../../modules", f), "utf8")
 const kbSrc = read("common/functions/KeyBinds.js").replace(".pragma library", "")
-const KB = new Function(kbSrc + "; return { rows, comboOf, sentence, isHardware, modNames, matches, IGNORED, SHIFT, CTRL, ALT, SUPER }")()
+const KB = new Function(kbSrc + "; return { rows, comboOf, sentence, isHardware, modNames, matches, posName, IGNORED, SHIFT, CTRL, ALT, SUPER }")()
 const klSrc = read("sekai/keybinds/KeybindsLayout.js").replace(".pragma library", "").replace(/^\.import.*$/m, "")
 const KL = new Function("KB", klSrc + "; return { ROWS, COLS, MOUSE, layerMap, hit, colorOf, groupOf, shortOf, listRows, layerName }")(KB)
 

@@ -9,13 +9,16 @@ ever sent back. No API key, no OAuth client: the link itself is the key.
     ics-sync.py fetch              download them all, print {"events": [...], "errors": [...]}
                                    and keep it as the cache
     ics-sync.py cached             print the last fetch (what the card shows at startup)
+    ics-sync.py selftest           check the reminder parsing
 
 Where: the links in ${XDG_CONFIG_HOME:-~/.config}/sekaipop/calendars.json, the events in
 ${XDG_CACHE_HOME:-~/.cache}/sekaipop/calendar/events.json, both readable by you only.
 A link is a password to that calendar: it is never printed, logged or put in an error.
 
 Events come out as the card's own shape (EventMath.js clean()): title, date YYYY-MM-DD,
-time HH:MM ("" = all day), note, color 0..4, plus `src` (the calendar's name). Only
+time HH:MM ("" = all day), note, color 0..4, plus `src` (the calendar's name), `uid` (the
+event's UID, so an event added from the card through gcal-write.py is known when it comes back)
+and `remind` (minutes before the start of its pop-up reminders, VALARM; [] = none set). Only
 the window from WINDOW_PAST days ago to WINDOW_AHEAD days ahead is kept. Repeating
 events are expanded here: FREQ DAILY / WEEKLY / MONTHLY / YEARLY with INTERVAL, COUNT,
 UNTIL, BYDAY (also "2TU", "-1FR"), BYMONTHDAY and BYMONTH, minus EXDATE, with moved or
@@ -164,8 +167,24 @@ def parse_when(value, params):
     return aware.astimezone(LOCAL).replace(tzinfo=None), False
 
 
+def parse_trigger(value, params):
+    """A VALARM's TRIGGER -> minutes before the start (int), or None for one this doesn't take
+    (relative to the end). An absolute time comes back as ("at", datetime)."""
+    if params.get("RELATED", "START").upper() == "END":
+        return None
+    if params.get("VALUE", "").upper() == "DATE-TIME":
+        w = parse_when(value, {})
+        return ("at", w[0]) if w else None
+    m = re.fullmatch(r"([+-]?)P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?", value.strip())
+    if not m:
+        return None
+    w, d, h, mi = (int(x or 0) for x in m.group(2, 3, 4, 5))
+    total = ((w * 7 + d) * 24 + h) * 60 + mi
+    return total if m.group(1) == "-" else -total if total else 0
+
+
 def parse_events(text):
-    events, cur, depth = [], None, 0
+    events, cur, depth, alarm = [], None, 0, None
     for line in unfold(text):
         if not line:
             continue
@@ -173,15 +192,28 @@ def parse_events(text):
         if name == "BEGIN":
             depth += 1
             if value.upper() == "VEVENT":
-                cur = {"exdate": [], "params": {}}
+                cur = {"exdate": [], "params": {}, "alarms": []}
+            elif value.upper() == "VALARM" and cur is not None:
+                alarm = {}
             continue
         if name == "END":
             depth -= 1
-            if value.upper() == "VEVENT" and cur is not None:
+            if value.upper() == "VALARM" and alarm is not None:
+                # E-mail reminders are Google's to send; the desktop shows the pop-up ones.
+                if alarm.get("ACTION", "DISPLAY").upper() != "EMAIL" and alarm.get("TRIGGER") is not None:
+                    cur["alarms"].append(alarm["TRIGGER"])
+                alarm = None
+            elif value.upper() == "VEVENT" and cur is not None:
                 events.append(cur)
                 cur = None
             continue
         if cur is None:
+            continue
+        if alarm is not None:       # the alarm's own fields (its SUMMARY is not the event's)
+            if name == "TRIGGER":
+                alarm["TRIGGER"] = parse_trigger(value, params)
+            elif name == "ACTION":
+                alarm["ACTION"] = value.strip()
             continue
         if name in ("DTSTART", "DTEND", "RECURRENCE-ID"):
             w = parse_when(value, params)
@@ -338,6 +370,11 @@ def events_of(text, color, src, lo, hi):
                 starts = [s for s in got if s not in skip]
         title = (e.get("SUMMARY") or "(no title)").replace("\n", " ").strip()
         note = (e.get("LOCATION") or "").replace("\n", " ").strip()
+        # Minutes before the start, from the event's own pop-up reminders ([] = none set,
+        # the card then uses its default). An absolute one counts from the first start.
+        remind = sorted({a if isinstance(a, int) else int((start - a[1]).total_seconds() // 60)
+                         for a in e["alarms"]} - {None})
+        remind = [m for m in remind if -1440 <= m <= 40320][:5]
         for s in starts:
             if s < lo or s > hi:
                 continue
@@ -348,6 +385,8 @@ def events_of(text, color, src, lo, hi):
                 "note": note[:240],
                 "color": color,
                 "src": src,
+                "uid": e.get("UID", "")[:200],
+                "remind": remind,
             })
     return out
 
@@ -394,6 +433,21 @@ def fetch():
     return result
 
 
+def selftest():
+    for v, p, want in [("-P0DT0H10M0S", {}, 10), ("P0D", {}, 0), ("-PT1H", {}, 60), ("-P1D", {}, 1440),
+                       ("PT15M", {}, -15), ("-PT5M", {"RELATED": "END"}, None)]:
+        assert parse_trigger(v, p) == want, (v, parse_trigger(v, p))
+    ics = ("BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20261201T140000\nSUMMARY:Rehearsal\nUID:abc@google.com\n"
+           "BEGIN:VALARM\nACTION:DISPLAY\nTRIGGER:-P0DT0H10M0S\nEND:VALARM\n"
+           "BEGIN:VALARM\nACTION:EMAIL\nSUMMARY:Alarm notification\nTRIGGER:-PT1H\nEND:VALARM\n"
+           "END:VEVENT\nEND:VCALENDAR\n")
+    ev = events_of(ics, 0, "x", dt.datetime(2026, 11, 1), dt.datetime(2026, 12, 31))[0]
+    assert ev["title"] == "Rehearsal", "an alarm's SUMMARY is not the event's"
+    assert ev["remind"] == [10], "e-mail reminders left out"
+    assert ev["uid"] == "abc@google.com"
+    print("ok")
+
+
 def main(argv):
     cmd = argv[1] if len(argv) > 1 else ""
     if cmd == "list":
@@ -426,6 +480,8 @@ def main(argv):
             write_private(LIST_FILE, cals)
     elif cmd == "fetch":
         print(json.dumps(fetch(), ensure_ascii=False))
+    elif cmd == "selftest":
+        selftest()
     elif cmd == "cached":
         try:
             with open(CACHE_FILE, encoding="utf-8") as fh:

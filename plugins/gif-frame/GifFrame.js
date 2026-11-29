@@ -24,6 +24,67 @@ function expand(path, home) {
     return p
 }
 
+// The chosen pictures (the "picks" setting): one per line, an absolute path with its own
+// caption after " | " if it has one:  /home/you/gifs/cat.gif | Monday mood
+// -> [{ path, caption }], blanks and repeats left out. The path ends at its picture extension,
+// so a "|" inside a folder name is still part of the path.
+var PICK_LINE = new RegExp("^(.*?\\.(?:" + EXTS.join("|") + "))\\s*(?:\\|\\s*(.*))?$", "i")
+
+function parseLines(text) {
+    var out = []
+    var seen = {}
+    var lines = String(text || "").split("\n")
+    for (var i = 0; i < lines.length; i++) {
+        var l = lines[i].trim()
+        if (l === "")
+            continue
+        var m = PICK_LINE.exec(l)
+        var path = m ? m[1].trim() : l.split(" | ")[0].trim()
+        var cap = m ? (m[2] || "") : l.split(" | ").slice(1).join(" | ")
+        if (seen[path])
+            continue
+        seen[path] = true
+        out.push({ path: path, caption: cap.replace(/\s+/g, " ").trim() })
+    }
+    return out
+}
+
+function joinLines(list) {
+    return list.map(function (p) { return p.caption ? p.path + " | " + p.caption : p.path }).join("\n")
+}
+
+// Just the paths, in order.
+function parsePicks(text) {
+    return parseLines(text).map(function (p) { return p.path })
+}
+
+// A chosen picture's own caption ("" = none of its own).
+function pickCaption(text, path) {
+    var list = parseLines(text)
+    for (var i = 0; i < list.length; i++)
+        if (list[i].path === path)
+            return list[i].caption
+    return ""
+}
+
+// The picks with `path`'s caption set (only for a picture that is chosen).
+function setCaption(text, path, caption) {
+    var list = parseLines(text)
+    for (var i = 0; i < list.length; i++)
+        if (list[i].path === path)
+            list[i].caption = String(caption || "").replace(/[\n|]+/g, " ").replace(/\s+/g, " ").trim()
+    return joinLines(list)
+}
+
+// The picks with `path` added, or taken out (with its caption) when it is there already.
+function togglePick(text, path) {
+    var list = parseLines(text)
+    var kept = list.filter(function (p) { return p.path !== path })
+    if (kept.length === list.length)
+        kept.push({ path: path, caption: "" })
+    return joinLines(kept)
+}
+
 // A path is a folder to pick from when it doesn't name a picture.
 function isFolder(path) { return path !== "" && !isPicture(path) }
 

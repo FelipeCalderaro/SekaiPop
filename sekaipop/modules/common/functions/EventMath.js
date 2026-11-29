@@ -122,8 +122,61 @@ function clean(raw) {
             .replace(/\s+/g, " ").trim().slice(0, MAX_NOTE),
         color: clampColor(raw.color),
         kind: kind,
-        done: kind === "deadline" && raw.done === true
+        done: kind === "deadline" && raw.done === true,
+        // Reminders, minutes before the start ([] = the default, CalendarCardService.remindDefault).
+        remind: cleanRemind(raw.remind),
+        // Google Calendar (scripts/calendar/gcal-write.py): the Google event's id once it is
+        // there, and whether it should be (added while an account was connected).
+        gid: typeof raw.gid === "string" ? raw.gid.slice(0, 200) : "",
+        push: raw.push === true
     };
+}
+
+function cleanRemind(r) {
+    if (!Array.isArray(r))
+        return [];
+    var out = [];
+    for (var i = 0; i < r.length && out.length < 5; i++) {
+        var m = Math.round(Number(r[i]));
+        if (isFinite(m) && m >= -1440 && m <= 40320 && out.indexOf(m) < 0)
+            out.push(m);
+    }
+    return out;
+}
+
+// When the event starts, in ms (local time; an all-day one at midnight), or NaN.
+function startMs(ev) {
+    var d = parseDate(ev.date);
+    if (!d)
+        return NaN;
+    var t = ev.time ? String(ev.time).split(":") : ["0", "0"];
+    return new Date(d.y, d.m, d.d, Number(t[0]) || 0, Number(t[1]) || 0).getTime();
+}
+
+// The reminders due now: [{ ev, minutes, key }]. Each reminder fires once (`fired` holds the
+// keys already said) from its time until the event starts; an all-day event without its own
+// reminders gets one at `allDayHour` that day, until the day ends. `def` = the default minutes.
+function dueReminders(list, now, def, allDayHour, fired) {
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+        var ev = list[i];
+        if (ev.kind === "deadline" && ev.done)
+            continue;
+        var start = startMs(ev);
+        if (isNaN(start))
+            continue;
+        var own = ev.remind && ev.remind.length > 0;
+        var mins = own ? ev.remind : [ev.time ? def : -allDayHour * 60];
+        var until = ev.time ? start : start + 86400000;
+        for (var j = 0; j < mins.length; j++) {
+            var at = start - mins[j] * 60000;
+            var key = ev.date + "|" + ev.time + "|" + ev.title + "|" + mins[j];
+            if (fired[key] || now < at || now >= Math.max(until, at + 120000))
+                continue;
+            out.push({ ev: ev, minutes: mins[j], key: key });
+        }
+    }
+    return out;
 }
 
 // A fresh id that no event in `list` has: "e" + a counter.

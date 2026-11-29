@@ -1,0 +1,24 @@
+{
+    "id": "combo-counter",
+    "name": "Combo Counter",
+    "version": "1.0.0",
+    "api": 1,
+    "description": "A rhythm-game combo for your desktop: workspace switches, focus changes and window moves in quick succession build a combo, and a break shows the judgment.",
+    "icon": "bolt",
+    "bar": {
+        "label": "Combo",
+        "icon": "bolt"
+    },
+    "settings": {
+        "windowSeconds": 3
+    },
+    "settingsInfo": {
+        "windowSeconds": {
+            "label": "Combo breaks after",
+            "description": "How long a pause ends the combo.",
+            "min": 1,
+            "max": 10,
+            "unit": "seconds"
+        }
+    }
+}

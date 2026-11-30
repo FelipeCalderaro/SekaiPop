@@ -116,14 +116,18 @@ Singleton {
     }
 
     // ===== the built-in tools =====
-    readonly property var toolIds: ["search", "files", "clipboard", "shelf", "timer", "layouts"]
+    readonly property var toolIds: ["search", "files", "clipboard", "shelf", "timer", "layouts", "harmony"]
+
+    // Plugins' tools (plugin.json `dock`): added by hand in Edit Desktop, never seeded.
+    readonly property var pluginToolIds: Object.keys(PluginService.states)
+        .filter(id => PluginService.states[id].plugin.dock).map(id => "plugin:" + id)
 
     function hasTool(id) {
         return root.pinned.some(it => root.kindOf(it) === "tool" && it.id === id)
     }
 
     function addTool(id, at) {
-        if (!root.toolIds.includes(id) || root.hasTool(id))
+        if (!(root.toolIds.includes(id) || root.pluginToolIds.includes(id)) || root.hasTool(id))
             return
         const next = root.copy(root.pinned)
         const i = (at === undefined || at < 0 || at > next.length) ? next.length : at

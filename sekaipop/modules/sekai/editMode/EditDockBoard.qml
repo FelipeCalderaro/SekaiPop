@@ -59,8 +59,9 @@ Item {
         { id: "clipboard", label: "Clipboard", icon: "content_paste" },
         { id: "shelf", label: "Shelf", icon: "inventory_2" },
         { id: "timer", label: "Timer", icon: "timer" },
-        { id: "layouts", label: "Layouts", icon: "dashboard" }
-    ]
+        { id: "layouts", label: "Layouts", icon: "dashboard" },
+        { id: "harmony", label: "Harmony", icon: "palette" }
+    ].concat(PinnedAppsService.pluginToolIds.map(id => Object.assign({ id: id }, PluginService.states[id.slice(7)].plugin.dock)))
 
     readonly property int toolsOn: root.toolOptions.filter(o => PinnedAppsService.hasTool(o.id)).length
 

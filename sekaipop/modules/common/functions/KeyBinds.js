@@ -121,7 +121,7 @@ function showCombo(combo) {
 // unbinding is fussy about the spelling).
 function sameKeys(a, b) {
     return (a.mods & ~IGNORED) === (b.mods & ~IGNORED)
-        && String(a.key).toLowerCase() === String(b.key).toLowerCase()
+        && posName(a.key).toLowerCase() === posName(b.key).toLowerCase()   // "code:48" and "apostrophe" are one key
 }
 
 function comboOf(bind) {
@@ -193,6 +193,54 @@ var ACTIONS = [
       cmd: QS + "lock lock || loginctl lock-session" }
 ]
 var GROUPS = ["Shell", "Utilities", "Media", "Session"]
+
+// ===== plugins' actions (plugin.json `actions`) =====
+// setPlugins(list): `list` is [{ id, actions }] (the manifests); each action becomes a row in group "Plugins"
+// that runs `plugins action <id> <name>`, and a `release` one also gets a bind on key up (`actionup`) wherever its
+// press is bound. pluginBlock(list) is the Lua for their default keys (keybinds.sh plugins).
+var BUILTIN = ACTIONS.length
+
+function pluginActions(list) {
+    var out = []
+    for (var i = 0; i < (list || []).length; i++) {
+        var p = list[i]
+        for (var name in (p.actions || {})) {
+            var a = p.actions[name]
+            out.push({ id: "plugin:" + p.id + ":" + name, group: "Plugins", name: a.label,
+                       call: "plugins action " + p.id + " " + name,
+                       releaseCall: a.release ? "plugins actionup " + p.id + " " + name : undefined, keys: a.keys })
+        }
+    }
+    return out
+}
+
+function setPlugins(list) {
+    ACTIONS.splice(BUILTIN, ACTIONS.length - BUILTIN)
+    var more = pluginActions(list)
+    for (var i = 0; i < more.length; i++) ACTIONS.push(more[i])
+}
+
+// "SUPER, grave" / "SUPER + SHIFT + K" -> { mods, key }, or null for "" (no default key).
+function parseKeys(text) {
+    var words = String(text || "").split(/[\s,+]+/).filter(function (w) { return w !== "" })
+    if (words.length === 0) return null
+    return { mods: maskOf(words.slice(0, -1).join(" ")), key: words[words.length - 1] }
+}
+
+function pluginBlock(list) {
+    var acts = pluginActions(list)
+    var out = []
+    for (var i = 0; i < acts.length; i++) {
+        var combo = parseKeys(acts[i].keys)
+        if (!combo) continue
+        out.push(luaLine({ op: "bind", combo: combo, desc: description(acts[i]), cmd: defaultCmd(acts[i]) }))
+        if (acts[i].releaseCall)
+            out.push(luaLine({ op: "bind", combo: combo, desc: description(acts[i]) + " (release)", cmd: QS + acts[i].releaseCall, release: true }))
+    }
+    if (out.length === 0) return ""
+    return ["-- sekaipop:plugins:begin  (plugins' default keys; change them in the keybinds panel)"].concat(out)
+        .concat(["-- sekaipop:plugins:end"]).join("\n") + "\n"
+}
 
 function action(id) {
     for (var i = 0; i < ACTIONS.length; i++)
@@ -383,7 +431,7 @@ function luaLine(op) {
         return "pcall(hl.unbind, " + luaStr(luaCombo(op.combo)) + ")"
     // A tap is a release bind, so Hyprland drops it when the modifier was held for another
     // bind (issue #99); keybinds.lua binds the shipped Super tap the same way.
-    var opts = "{ " + (isTap(op.combo) ? "release = true, " : "") + "description = " + luaStr(op.desc)
+    var opts = "{ " + (isTap(op.combo) || op.release ? "release = true, " : "") + "description = " + luaStr(op.desc)
         + (op.locked ? ", locked = true" : "") + " }"
     var act = op.global ? "hl.dsp.global(" + luaStr(op.global) + ")" : "hl.dsp.exec_cmd(" + luaStr(op.cmd) + ")"
     return "pcall(hl.bind, " + luaStr(luaCombo(op.combo)) + ", " + act + ", " + opts + ")"
@@ -399,7 +447,7 @@ function confLine(op) {
     if (op.op === "unbind")
         return "unbind = " + confMods(op.combo) + ", " + op.combo.key
     var tail = op.global ? ", global, " + confValue(op.global) : ", exec, " + confValue(op.cmd)
-    return "bind" + (op.locked ? "l" : "") + (isTap(op.combo) ? "r" : "") + "d = " + confMods(op.combo) + ", " + op.combo.key + ", "
+    return "bind" + (op.locked ? "l" : "") + (isTap(op.combo) || op.release ? "r" : "") + "d = " + confMods(op.combo) + ", " + op.combo.key + ", "
         + String(op.desc).replace(/,/g, " ") + tail
 }
 
@@ -414,8 +462,11 @@ function savedOps(state) {
         var e = state[ids[k]]
         var a = action(ids[k])
         if (!a) continue
-        for (var m = 0; m < e.bind.length; m++)
+        for (var m = 0; m < e.bind.length; m++) {
             ops.push({ op: "bind", combo: e.bind[m], desc: description(a), cmd: e.cmd, locked: e.locked, global: e.global })
+            if (a.releaseCall)  // push-to-talk: the key going up moves with the key going down
+                ops.push({ op: "bind", combo: e.bind[m], desc: description(a) + " (release)", cmd: QS + a.releaseCall, release: true })
+        }
     }
     return ops
 }

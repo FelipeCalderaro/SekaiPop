@@ -72,6 +72,8 @@ my-widget/
   Bar.qml       what its bar entry draws (needs `bar` in plugin.json)
   Popup.qml     the card under the bar entry (optional; ignored without Bar.qml)
   Service.qml   one shared poller for all of the above (optional)
+  Phone.qml     an app on the shell's phone (needs `phone` in plugin.json)
+  Dock.qml      a tool in the dock (needs `dock` in plugin.json)
 ```
 
 A plugin needs at least `Widget.qml`, or `Bar.qml` with `bar`. One that has `bar` without a
@@ -116,6 +118,10 @@ path of a file of its own.
 | `settingsInfo` | no      | How Settings draws each setting: a label, a range, choices. See [How settings are shown](#how-settings-are-shown).                                                    |
 | `groups`      | no       | The order of the group headings in Settings, as a list of names.                                                                                                     |
 | `bar`         | no       | `{ "label", "icon" }`: the plugin has an entry in the bar (`Bar.qml`). `label` and `icon` (Material Symbols) name it in Settings > Bar and on Edit Desktop's BAR tab; they default to `name` and `icon`. |
+| `phone`       | no       | `{ "label", "icon" }`: the plugin has an app on the shell's phone (`Phone.qml`, see [A phone app](#a-phone-app)). |
+| `dock`        | no       | `{ "label", "icon" }`: the plugin has a dock tool (`Dock.qml`, see [A dock tool](#a-dock-tool)); Edit Desktop > Dock > Tools turns it on. |
+| `widgets`     | no       | `name: { label, icon }`: more desktop widgets, each its own `Widget-<name>.qml`. Each is a widget of its own on the shelf (`plugin:<id>--<name>`, its own spot and presets) sharing the plugin's `Service.qml` and settings. |
+| `actions`     | no       | `name: { label, keys, release }`: what keybinds can do (see [Keybind actions](#keybind-actions)). |
 | `secrets`     | no       | `name: { env, file }`. Where a secret is read from: the environment variable first, then the file. `~/` is your home; a relative path is inside the plugin's folder. |
 
 ### Widget.qml
@@ -352,6 +358,44 @@ What a popup's `host` has on top of the names above, under `host.popup`:
 | `popup.maxHeight`   | The most it may be tall, design pixels.                                          |
 | `popup.close()`     | Put the popup away, for an action that ends it (opening a page, signing in).     |
 
+## A phone app
+
+A plugin whose manifest has `phone` gets an app on the shell's phone: the Quick Panel's portrait phone (its body,
+pose, scale and 2D look), rising from the bottom edge of the focused monitor. The shell draws the backdrop
+(`SekaiBackdrop`) on the glass and crops `Phone.qml` to it, so a face can't draw past the frame. The face is
+654 x 1214 design pixels; keep content inside `host.phone.margins` (left 44, right 44, top 96 under the notch,
+bottom 48) and build it from the design system (docs/DESIGN-SYSTEM.md: blocks, plates, slips, eyebrows; the
+kit's Block / Key / Tag / Sticker and `host.ui`). A click beside it or Escape puts it away; it has the keyboard
+while open. It opens with `host.openPhone()` (from any surface or the service), `ipc call plugins phone <id>
+on|off|toggle`, or a keybind action. Its `host` is the widget's, plus
+`phone: { open, faceWidth, faceHeight, margins, screenInset, cornerRadius, close() }`.
+
+## A dock tool
+
+A plugin whose manifest has `dock` can put a key in the dock (Edit Desktop > Dock > Tools, `plugin:<id>`); a click
+opens the dock's card with `Dock.qml` in it, sized by its `implicitWidth` / `implicitHeight`. Its `host` has
+`dock: { open, close() }`.
+
+## Keybind actions
+
+`actions` names what keys can do: `{ "ptt": { "label": "Push to talk", "keys": "SUPER, grave", "release": true } }`.
+Each one is a row in the keybinds panel (group "Plugins"), where the keys can be changed. Its default keys go in a
+block of `~/.config/hypr/custom/keybinds.lua` (Lua configs; a hyprland.conf user binds them by hand to
+`qs -c sekaipop ipc call plugins action <id> <name>`). A key press calls `Service.qml`'s `action(name, true)`; with
+`release`, letting go calls `action(name, false)` (`ipc call plugins actionup <id> <name>`).
+
+## Shell parts
+
+A plugin's files live outside the shell's folder, so `import qs...` does not reach them. `host.ui` hands over the
+shell's own parts as Components: `phoneBody`, `phoneKey`, `sekaiKey`, `sekaiNavKey`, `phonePlate`, `phoneCard`,
+`pill`, `searchPill`, `segmentSwitch`, `materialIcon`, `stickerText`, `scrollBar`, `sekaiPlate`, `diamondDot` (services/PluginUi.qml).
+
+```qml
+Loader { sourceComponent: host.ui.phoneKey; onLoaded: item.label = "Send" }
+```
+
+Adding a part is fine at any time; renaming or removing one is a new api.
+
 ## A service
 
 A plugin that shows the same data in several places (a widget, a bar entry on two monitors, a
@@ -380,8 +424,11 @@ Its `host` is the part of the others that is not about a surface: `apiVersion`, 
 
 - `working`: true while any surface of the plugin shows (a widget on screen, an entry on a bar,
   an open popup). Poll only while it is true.
-- `wanted`: which kinds are showing, a list of `"widget"`, `"bar"` and `"popup"`. A bar entry
+- `wanted`: which kinds are showing, a list of `"widget"`, `"bar"`, `"popup"`, `"phone"` and `"dock"`. A bar entry
   alone usually wants less often than an open popup.
+
+- `phoneOpen` and `openPhone(on)`: the plugin's phone app.
+- `action(name, down)`: define it to run the plugin's keybind actions.
 
 It has no `theme` and no monitor: a service draws nothing.
 

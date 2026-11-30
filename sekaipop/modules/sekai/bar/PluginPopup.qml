@@ -1,5 +1,6 @@
 import QtQuick
 import qs.modules.common
+import qs.services
 
 // A plugin's popup (docs/PLUGINS.md, "A bar entry"): the face of a SekaiPopup card under
 // the plugin's bar entry. The shell does everything around it, as for the built-in popups:
@@ -81,6 +82,13 @@ SekaiPopup {
         readonly property bool working: root.open
         readonly property var service: root.st ? root.st.service : null
         readonly property var wanted: root.st ? root.st.wanted : []
+        // The shell's own parts (PluginUi.qml): Loader { sourceComponent: host.ui.phoneKey }
+        readonly property var ui: PluginUi
+        // The plugin's app on the shell's phone (plugin.json `phone`).
+        function openPhone(on) {
+            if (root.st)
+                root.st.setPhoneOpen(on === undefined ? true : on)
+        }
 
         // What only a popup gets.
         readonly property QtObject popup: QtObject {

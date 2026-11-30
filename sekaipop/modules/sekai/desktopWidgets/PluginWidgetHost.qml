@@ -249,6 +249,13 @@ PanelWindow {
         readonly property var service: win.st ? win.st.service : null
         // Which of the plugin's surfaces are showing ("widget", "bar", "popup").
         readonly property var wanted: win.st ? win.st.wanted : []
+        // The shell's own parts (PluginUi.qml): Loader { sourceComponent: host.ui.phoneKey }
+        readonly property var ui: PluginUi
+        // The plugin's app on the shell's phone (plugin.json `phone`).
+        function openPhone(on) {
+            if (win.st)
+                win.st.setPhoneOpen(on === undefined ? true : on)
+        }
         // Edit Desktop is on for this monitor, and whether this widget is the one selected
         // there (then it should work as it does on the desktop).
         readonly property bool editing: chrome.editing
@@ -492,7 +499,7 @@ PanelWindow {
                         height: card.contentH
                         asynchronous: false
 
-                        readonly property string url: win.st ? "file://" + win.st.dir + "/Widget.qml" : ""
+                        readonly property string url: win.st ? "file://" + win.st.dir + "/" + win.st.widgetFile : ""
 
                         // setSource, so `host` is there before the widget's own bindings run. Once at
                         // start and again only if the folder changes: the first `url` arrives as a
@@ -516,7 +523,7 @@ PanelWindow {
 
                         onStatusChanged: {
                             if (slot.status === Loader.Error)
-                                console.warn("PluginWidgetHost: " + win.pluginId + "/Widget.qml did not load (see the errors above)")
+                                console.warn("PluginWidgetHost: " + win.pluginId + "/" + (win.st ? win.st.widgetFile : "Widget.qml") + " did not load (see the errors above)")
                         }
                     }
 

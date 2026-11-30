@@ -9,7 +9,7 @@ const D = fs.readFileSync(__dirname + '/../../modules/sekai/dock/Dock.qml', 'utf
 const ids = (P.match(/readonly property var toolIds: \[([^\]]*)\]/) || [])[1]
 assert.ok(ids, 'PinnedAppsService lists its tools')
 const tools = ids.split(',').map(s => s.trim().replace(/"/g, ''))
-assert.deepStrictEqual(tools, ['search', 'files', 'clipboard', 'shelf', 'timer', 'layouts'], 'the six tools')
+assert.deepStrictEqual(tools, ['search', 'files', 'clipboard', 'shelf', 'timer', 'layouts', 'harmony'], 'the seven tools')
 
 for (const t of tools) {
     assert.ok(new RegExp('id: "' + t + '", label: "[^"]+", icon: "[^"]+"').test(B), 'TOOLS has a key for ' + t)

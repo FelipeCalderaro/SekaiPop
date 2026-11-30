@@ -15,6 +15,7 @@ in **Settings > Desktop > Plugins**, drawn from each `plugin.json`.
 | **Desk Pet** (`desk-pet`) | Mochi, who wanders a strip of the desktop, dances to music, naps when you're idle, hops when clicked | MPRIS, Wayland idle | [README](../plugins/desk-pet/README.md) |
 | **Claude Usage** (`claude-usage`) | What's left of each Claude Code limit (session, week, per model), reset times, plan, extra usage | Anthropic's usage endpoint with Claude Code's own sign-in; `jq`, `curl` | [README](../plugins/claude-usage/README.md) |
 | **Stamp Card** (`stamp-card`) | A login-bonus card: one stamp a day, a full card unlocks the next stamp design, days-in-a-row sticker | its own setting | [README](../plugins/stamp-card/README.md) |
+| **Color Harmony** (`color-harmony`) | A colour (picked off the screen or typed) and the colours that go with it: complementary, analogous, triadic, split, square, monochrome; click copies the HEX | `hyprpicker`, `wl-copy` | [README](../plugins/color-harmony/README.md) |
 
 ## What they share
 

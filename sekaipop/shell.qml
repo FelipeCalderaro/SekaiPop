@@ -189,6 +189,14 @@ ShellRoot {
     // currently starts one of those.
     PolkitPrompt {}
 
+    // Plugin apps on the shell's phone (plugin.json `phone`, PluginPhones.qml). The Quick Panel's phone coming up
+    // (the launcher, Settings, notifications) puts them away: one phone at a time.
+    PluginPhones {}
+    Connections {
+        target: panel
+        function onOpenChanged() { if (panel.open) PluginService.closePhones() }
+    }
+
     // The welcome screen (services/WelcomeService.qml / WelcomeScreen.qml):
     // a short first-start tour in the style of the reference video, shown
     // once by itself and replayable with `ipc call welcome show`. Nothing of
@@ -730,6 +738,15 @@ ShellRoot {
             }
         }
 
+        // A tool's card, opened or closed by id (clipboard, timer, harmony, plugin:<id>...).
+        function card(id: string): string {
+            for (const d of docks.instances) {
+                if (d.toggleToolCard(id))
+                    return "toggling " + id
+            }
+            return id + " is not on the dock"
+        }
+
         function autohide(on: bool): void {
             SettingsService.set("dock.autoHide", on)
         }
@@ -770,6 +787,18 @@ ShellRoot {
 
         function separator(): void {
             PinnedAppsService.addSeparator()
+        }
+
+        // A tool on the dock or off it: a built-in one (search, files, clipboard, shelf, timer, layouts, harmony)
+        // or a plugin's (plugin:<id>, plugin.json `dock`), as Edit Desktop > Dock > Tools does.
+        function tool(id: string, on: bool): string {
+            if (!PinnedAppsService.toolIds.includes(id) && !PinnedAppsService.pluginToolIds.includes(id))
+                return "no tool " + id
+            if (on)
+                PinnedAppsService.addTool(id)
+            else
+                PinnedAppsService.removeTool(id)
+            return id + (on ? " on the dock" : " off the dock")
         }
 
         function foldernew(name: string): void {

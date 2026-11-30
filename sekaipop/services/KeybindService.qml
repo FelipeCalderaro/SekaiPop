@@ -38,7 +38,28 @@ Singleton {
     // A write and its reload are under way: the rows still show the old keys.
     property bool busy: false
 
-    readonly property var rows: KB.rows(root.binds, root.state)
+    readonly property var rows: (root.pluginRev, KB.rows(root.binds, root.state))
+
+    // ===== plugins' actions (plugin.json `actions`) =====
+    // Their rows (KB.setPlugins) and their default keys, written as a block of custom/keybinds.lua; Hyprland
+    // reloads by itself when that file changes, and the rows are read again after it.
+    property int pluginRev: 0
+    property string pluginBlock: "-"  // not written yet: the first list is always written (an unchanged file stays as it is)
+    readonly property var pluginList: Object.keys(PluginService.states)
+        .map(id => PluginService.states[id].plugin).filter(p => p.actions && Object.keys(p.actions).length > 0)
+    onPluginListChanged: {
+        KB.setPlugins(root.pluginList)
+        root.pluginRev++
+        const block = KB.pluginBlock(root.pluginList)
+        if (block !== root.pluginBlock && !root.niri) {
+            root.pluginBlock = block
+            pluginWriter.exec(["sh", root.script, "plugins", block])
+        }
+    }
+    Process {
+        id: pluginWriter
+        onExited: rereadSoon.restart()
+    }
     readonly property int changedCount: KB.changedCount(root.state)
 
     // Shortcuts are paused for recording.

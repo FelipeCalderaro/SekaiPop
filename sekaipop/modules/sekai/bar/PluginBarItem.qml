@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.modules.common
+import qs.services
 import qs.modules.common.widgets
 
 // A plugin's entry in the bar (docs/PLUGINS.md, "A bar entry"). The shell draws the pill
@@ -91,6 +92,13 @@ Item {
         readonly property bool working: root.enabledHere
         readonly property var service: root.st ? root.st.service : null
         readonly property var wanted: root.st ? root.st.wanted : []
+        // The shell's own parts (PluginUi.qml): Loader { sourceComponent: host.ui.phoneKey }
+        readonly property var ui: PluginUi
+        // The plugin's app on the shell's phone (plugin.json `phone`).
+        function openPhone(on) {
+            if (root.st)
+                root.st.setPhoneOpen(on === undefined ? true : on)
+        }
 
         // What only an entry in the bar gets.
         readonly property QtObject bar: QtObject {
@@ -151,6 +159,8 @@ Item {
                 if (slot.url !== "")
                     slot.setSource(slot.url, { host: hostApi })
             }
+            // the plugin's state can come after the entry (plugins load after the bar)
+            onUrlChanged: if (slot.url !== "" && !slot.item) slot.setSource(slot.url, { host: hostApi })
 
             onStatusChanged: {
                 if (slot.status === Loader.Error)

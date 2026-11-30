@@ -18,7 +18,8 @@ assert.strictEqual(r.ok, true)
 assert.deepStrictEqual(r.plugin, {
     id: "hello", name: "Hello", version: "1.0.0", api: 1, description: "", icon: "extension",
     frame: true, cloneable: true, settings: {}, secrets: {}, settingsInfo: {}, groups: [],
-    bar: null, files: { widget: true, bar: false, popup: false, service: false }, presetSettings: []
+    bar: null, phone: null, dock: null, actions: {}, widgets: {},
+    files: { widget: true, bar: false, popup: false, service: false, phone: false, dock: false }, presetSettings: []
 }, "no file list (an older scan) reads as a desktop widget alone")
 
 // presetSettings: only declared settings stay
@@ -95,7 +96,7 @@ const withFiles = (m, files) => PM.parse(JSON.stringify(m), "hello", files)
 r = withFiles(Object.assign({}, good, { bar: { label: " Tailscale ", icon: "hub" } }), "Bar.qml Popup.qml Service.qml")
 assert.strictEqual(r.ok, true, r.error)
 assert.deepStrictEqual(r.plugin.bar, { label: "Tailscale", icon: "hub" })
-assert.deepStrictEqual(r.plugin.files, { widget: false, bar: true, popup: true, service: true }, "a bar-only plugin needs no Widget.qml")
+assert.deepStrictEqual(r.plugin.files, { widget: false, bar: true, popup: true, service: true, phone: false, dock: false }, "a bar-only plugin needs no Widget.qml")
 r = withFiles(Object.assign({}, good, { icon: "dns", bar: {} }), "Widget.qml Bar.qml")
 assert.deepStrictEqual([r.ok, r.plugin.bar], [true, { label: "Hello", icon: "dns" }], "the bar's label and icon fall back to the plugin's name and icon")
 assert.strictEqual(r.plugin.files.popup, false, "no Popup.qml: an entry without a popup")
@@ -113,7 +114,7 @@ assert.match(fe[1], /has no `bar`/, "a Bar.qml the manifest does not declare is 
 fe = fileErr(good, "")
 assert.match(fe[1], /nothing to draw/)
 assert.deepStrictEqual(code(Object.assign({}, good, { bar: "yes" })), ["field", "bar"])
-assert.deepStrictEqual(PM.readFiles("Widget.qml  Bar.qml"), { widget: true, bar: true, popup: false, service: false })
+assert.deepStrictEqual(PM.readFiles("Widget.qml  Bar.qml"), { widget: true, bar: true, popup: false, service: false, phone: false, dock: false, more: [] })
 
 // ---------- 3. saved settings never hand the widget what it did not ask for ----------
 const defs = { greeting: "Hi", n: 3, on: false }
@@ -182,7 +183,7 @@ const exBar = path.join(__dirname, "..", "..", "..", "examples", "plugins", "hel
 const exFiles = fs.readdirSync(exBar).filter(f => f.endsWith(".qml")).join(" ")
 r = PM.parse(fs.readFileSync(path.join(exBar, "plugin.json"), "utf8"), "hello-bar", exFiles)
 assert.strictEqual(r.ok, true, "examples/plugins/hello-bar/plugin.json: " + r.error)
-assert.deepStrictEqual(r.plugin.files, { widget: false, bar: true, popup: true, service: true }, "hello-bar shows a bar entry, a popup and a service")
+assert.deepStrictEqual(r.plugin.files, { widget: false, bar: true, popup: true, service: true, phone: false, dock: false }, "hello-bar shows a bar entry, a popup and a service")
 for (const f of ["Bar.qml", "Popup.qml", "Service.qml"]) {
     const src = fs.readFileSync(path.join(exBar, f), "utf8")
     assert.ok(/required property var host/.test(src), "hello-bar/" + f + " declares `required property var host`")
@@ -267,3 +268,18 @@ for (const q of promised) {
 }
 
 console.log("manifest_unit: all checks passed")
+
+// ---------- more desktop widgets (`widgets`): children() makes each one a widget of its own ----------
+{
+    const many = PM.parse(JSON.stringify(Object.assign({}, good, { widgets: { today: { label: "Today", icon: "event" } } })),
+                          "hello", "Widget.qml Widget-today.qml Service.qml")
+    assert.strictEqual(many.ok, true, many.error)
+    assert.deepStrictEqual(many.plugin.widgets, { today: { label: "Today", icon: "event" } })
+    const kids = PM.children(many.plugin, "/p/hello")
+    assert.strictEqual(kids.length, 1)
+    assert.deepStrictEqual([kids[0].dir, kids[0].plugin.id, kids[0].plugin.parentId, kids[0].plugin.widgetFile, kids[0].plugin.files.widget, kids[0].plugin.files.service],
+                           ["/p/hello", "hello--today", "hello", "Widget-today.qml", true, false])
+    const missing = PM.parse(JSON.stringify(Object.assign({}, good, { widgets: { today: {} } })), "hello", "Widget.qml")
+    assert.deepStrictEqual([missing.ok, missing.code], [false, "files"])
+    assert.deepStrictEqual(PM.children(PM.parse(JSON.stringify(good), "hello").plugin, "/p"), [])
+}

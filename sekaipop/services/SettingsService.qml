@@ -166,6 +166,7 @@ Singleton {
         "keystrokes.x": 0.5,            // where its centre sits, as a fraction of the screen
         "keystrokes.y": 0.85,
         "keystrokes.screen": "",        // the monitor it is on ("" = the first one)
+        "harmony.base": "#39c5bb",      // the dock's Harmony tool: the colour its harmonies are built around
         "keystrokes.style": "chips",    // chips (the combos as key caps) | keyboard (a small 2.5D 60% board)
         "keystrokes.keyboardWidth": 420, // the board's width in px (240 .. 1000; drag its corner in setup)
         "keystrokes.tilt": 30,          // how far the board leans back, in degrees (0 = flat 2D)
@@ -313,6 +314,7 @@ Singleton {
         // A unit greeting pops out of the desktop clock once per session (UnitGreetings.js).
         "greet.enabled": true,
         "appTheme.spotify": false,     // Spotify through Spicetify (spotify-theme.py); install.sh can turn it on
+        "appTheme.zen": false,
         "appTheme.hyprland": true,      // Hyprland's window border colours follow the theme (matugen's, with the Wallpaper theme); on for a first run
         // ===== System colours (GTK / Qt / KDE) =====
         "systemTheme.sync": true,

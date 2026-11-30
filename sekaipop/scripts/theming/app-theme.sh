@@ -10,7 +10,7 @@
 # Other states are off (no hook) and missing (Kitty absent and no hook).
 #   app-theme.sh check|enable|sync kitty           inspect, opt in, or refresh an existing Kitty hook
 #
-# Targets: kitty, foot, vscode, fuzzel, rofi, fish, prompt, hyprland, spotify.
+# Targets: kitty, foot, vscode, fuzzel, rofi, fish, prompt, hyprland, spotify, zen.
 # Keys (all #rrggbb): bg fg cursor selbg selfg accent accent2 border surface
 #   hover muted, pill onpill shadow (the prompt's pills and their shadow), c0 .. c15
 #   (the 16 terminal colours), hlactive hlinactive (the
@@ -57,6 +57,9 @@
 #           the previous theme settings are kept in ~/.local/state/sekaipop/spotify/ and put back by
 #           revert. Never restarts Spotify: `spicetify update` hot-reloads, Ctrl+Shift+R shows it.
 #           Needs Spicetify, and Spotify's folder writable (status "blocked" otherwise).
+#   zen     zen-theme.py: chrome/sekaipop-zen.css in every Zen profile, one `@import` block at the
+#           TOP of chrome/userChrome.css and one block in user.js (the pref that makes Zen read
+#           userChrome.css). Zen reads it at start only: a running Zen shows it after a restart.
 
 cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -103,6 +106,15 @@ if [ "${2-}" = spotify ]; then
     esac
 fi
 spotify_status() { python3 -B "$here/spotify-theme.py" status 2>/dev/null || echo conflict; }
+
+# Zen Browser: all of it is zen-theme.py (apply/revert/status).
+if [ "${2-}" = zen ]; then
+    cmd="$1"; shift 2
+    case "$cmd" in
+        apply|sync|revert|status) python3 -B "$here/zen-theme.py" "$cmd" "$@"; exit $? ;;
+    esac
+fi
+zen_status() { python3 -B "$here/zen-theme.py" status 2>/dev/null || echo conflict; }
 
 # ===== arguments =====
 cmd="$1"; target="$2"
@@ -618,7 +630,7 @@ case "$cmd" in
         exit $?
         ;;
     status)
-        for t in kitty foot vscode fuzzel rofi fish prompt hyprland spotify; do printf '%s=%s\n' "$t" "$(${t}_status)"; done
+        for t in kitty foot vscode fuzzel rofi fish prompt hyprland spotify zen; do printf '%s=%s\n' "$t" "$(${t}_status)"; done
         ;;
     *)
         echo "usage: $0 apply <target> k=v ...|revert <target>|status" >&2

@@ -72,6 +72,19 @@ case "$1" in
     read)
         [ -f "$file" ] && cat "$file"
         ;;
+    plugins)
+        # Plugins' default keys (plugin.json `actions`) in a block of the user's custom/keybinds.lua, which loads
+        # before the override file: they are "your config" to the panel, so it can move them like any other.
+        # shortcut: Lua configs only; a hyprland.conf user binds plugin actions by hand (docs/PLUGINS.md).
+        [ "$mode" = lua ] || exit 0
+        file="$dir/custom/keybinds.lua"; BEGIN="sekaipop:plugins:begin"; END="sekaipop:plugins:end"
+        reload_after=1   # Hyprland doesn't reload for this file by itself
+        set -- write "$2"
+        ;;
+esac
+
+case "$1" in
+    check|read) ;;   # done above
     write)
         block="$2"
         mkdir -p "$dir" || exit 1
@@ -85,8 +98,11 @@ case "$1" in
             !skip { print }
             END { if (!done) printf "%s", ENVIRON["BLOCK"] }
         ' "$file" > "$tmp" || { rm -f "$tmp"; exit 1; }
+        # unchanged: leave the file alone (a new mtime makes Hyprland reload)
+        cmp -s "$tmp" "$file" && { rm -f "$tmp"; exit 0; }
         chmod 644 "$tmp"
         mv -f "$tmp" "$file" || { rm -f "$tmp"; exit 1; }
+        [ -n "${reload_after-}" ] && command -v hyprctl >/dev/null 2>&1 && hyprctl reload >/dev/null
         ;;
     call)
         shift

@@ -31,17 +31,20 @@ function plainValue(v) {
 
 // The QML files a plugin folder may hold, by what they are for. The scan says which are there
 // (plugin-state.sh scan); `files` on a plugin is { widget, bar, popup, service } as booleans.
-var FILES = { widget: "Widget.qml", bar: "Bar.qml", popup: "Popup.qml", service: "Service.qml" }
+var FILES = { widget: "Widget.qml", bar: "Bar.qml", popup: "Popup.qml", service: "Service.qml", phone: "Phone.qml", dock: "Dock.qml" }
 
 // What the scan's file list says is in the folder. No list at all (an older scan, or a test
 // that only has the manifest) reads as the plugin interface's first shape: a widget alone.
 function readFiles(list) {
     if (typeof list !== "string")
-        return { widget: true, bar: false, popup: false, service: false }
+        return { widget: true, bar: false, popup: false, service: false, phone: false, dock: false }
     var names = list.split(/\s+/)
     var out = {}
     for (var k in FILES)
         out[k] = names.indexOf(FILES[k]) >= 0
+    // More desktop widgets (`widgets` in plugin.json): Widget-<name>.qml, by name.
+    out.more = names.map(function (n) { var m = /^Widget-([a-z][a-z0-9-]{0,20})\.qml$/.exec(n); return m ? m[1] : "" })
+        .filter(function (n) { return n !== "" })
     return out
 }
 
@@ -131,8 +134,65 @@ function parse(text, folder, fileList) {
     } else if (files.bar) {
         return bad("files", "the folder has Bar.qml but plugin.json has no `bar`: add \"bar\": { \"label\", \"icon\" }", "bar")
     }
-    if (!files.widget && !bar)
-        return bad("files", "nothing to draw: a plugin needs Widget.qml, or Bar.qml with `bar` in plugin.json")
+    // `phone` and `dock` (added within api 1): an app on the shell's phone, a tool in the dock. Same rule as `bar`.
+    var surfaces = {}
+    var names = { phone: "Phone.qml", dock: "Dock.qml" }
+    for (var kind in names) {
+        var v = m[kind]
+        if (v !== undefined) {
+            if (!isObj(v))
+                return bad("field", "`" + kind + "` must be an object: { label, icon }", kind)
+            if (!files[kind])
+                return bad("files", "plugin.json has `" + kind + "` but the folder has no " + names[kind], kind)
+            surfaces[kind] = {
+                label: typeof v.label === "string" && v.label.trim() !== "" ? v.label.trim() : m.name.trim(),
+                icon: typeof v.icon === "string" && v.icon !== "" ? v.icon : (typeof m.icon === "string" && m.icon !== "" ? m.icon : "extension")
+            }
+        } else if (files[kind]) {
+            return bad("files", "the folder has " + names[kind] + " but plugin.json has no `" + kind + "`: add \"" + kind + "\": { \"label\", \"icon\" }", kind)
+        }
+    }
+    // `actions` (added within api 1): what keybinds can do, run by Service.qml's action(name, down).
+    //   { name: { label, keys, release } }  keys: a Hyprland combo ("SUPER, grave") or "" for none;
+    //   release: the action is also told when the key goes up (push-to-talk).
+    var actions = {}
+    if (m.actions !== undefined) {
+        if (!isObj(m.actions))
+            return bad("field", "`actions` must be an object of name: { label, keys, release }", "actions")
+        for (var a in m.actions) {
+            var ad = m.actions[a]
+            if (!/^[a-z][a-z0-9-]{0,30}$/.test(a))
+                return bad("field", "action \"" + a + "\": names are lower case letters, digits and -", "actions." + a)
+            if (!isObj(ad))
+                return bad("field", "action \"" + a + "\" must be an object: { label, keys, release }", "actions." + a)
+            actions[a] = {
+                label: typeof ad.label === "string" && ad.label !== "" ? ad.label : a,
+                keys: typeof ad.keys === "string" ? ad.keys : "",
+                release: ad.release === true
+            }
+        }
+    }
+    // `widgets` (added within api 1): more desktop widgets, each its own Widget-<name>.qml, sharing the service and
+    // the settings. { name: { label, icon } }; each one is a widget of its own on the shelf (children()).
+    var widgets = {}
+    if (m.widgets !== undefined) {
+        if (!isObj(m.widgets))
+            return bad("field", "`widgets` must be an object of name: { label, icon }", "widgets")
+        for (var w in m.widgets) {
+            var wd = m.widgets[w]
+            if (!/^[a-z][a-z0-9-]{0,20}$/.test(w))
+                return bad("field", "widget \"" + w + "\": names are lower case letters, digits and -", "widgets." + w)
+            if ((files.more || []).indexOf(w) < 0)
+                return bad("files", "plugin.json has widget \"" + w + "\" but the folder has no Widget-" + w + ".qml", "widgets." + w)
+            widgets[w] = {
+                label: isObj(wd) && typeof wd.label === "string" && wd.label.trim() !== "" ? wd.label.trim() : m.name.trim() + " · " + w,
+                icon: isObj(wd) && typeof wd.icon === "string" && wd.icon !== "" ? wd.icon : (typeof m.icon === "string" && m.icon !== "" ? m.icon : "extension")
+            }
+        }
+    }
+    delete files.more
+    if (!files.widget && !bar && !surfaces.phone && !surfaces.dock)
+        return bad("files", "nothing to draw: a plugin needs Widget.qml, Bar.qml with `bar`, Phone.qml with `phone` or Dock.qml with `dock` in plugin.json")
     // A popup belongs to a bar entry; without one nothing could open it.
     files.popup = files.popup && !!bar
 
@@ -156,6 +216,10 @@ function parse(text, folder, fileList) {
             settingsInfo: readSettingsInfo(m.settingsInfo, settings),
             groups: readGroups(m.groups),
             bar: bar,
+            phone: surfaces.phone || null,
+            dock: surfaces.dock || null,
+            actions: actions,
+            widgets: widgets,
             files: files,
             // Settings that are part of the desktop's look, carried by a desktop preset with the
             // widget's spot (PluginState.presetPart). Read leniently: only declared keys stay.
@@ -352,4 +416,26 @@ function expandPath(path, home, dir) {
     if (path.charAt(0) === "/")
         return path
     return dir + "/" + path
+}
+
+// children(plugin, dir) -> [{ plugin, dir }]: one entry per extra widget (`widgets`), shaped like a plugin with a
+// desktop widget alone, so the shelf, presets, copies and windows treat it as one more widget. It shares its
+// parent's folder, service and settings (PluginState follows `parentId`); `widgetFile` is the file it draws.
+function children(plugin, dir) {
+    var out = []
+    for (var name in (plugin.widgets || {})) {
+        var w = plugin.widgets[name]
+        out.push({
+            dir: dir,
+            plugin: {
+                id: plugin.id + "--" + name, name: w.label, version: plugin.version, api: plugin.api,
+                description: plugin.description, icon: w.icon, frame: plugin.frame, cloneable: plugin.cloneable,
+                settings: {}, secrets: {}, settingsInfo: {}, groups: [], bar: null, phone: null, dock: null,
+                actions: {}, widgets: {}, presetSettings: [],
+                files: { widget: true, bar: false, popup: false, service: false, phone: false, dock: false },
+                parentId: plugin.id, widgetFile: "Widget-" + name + ".qml"
+            }
+        })
+    }
+    return out
 }

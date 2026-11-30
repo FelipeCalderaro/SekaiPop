@@ -5,7 +5,7 @@
 #
 #   plugin-state.sh scan              for every folder in the plugins folder, a line
 #                                     "\036<folder>\037<its QML files>\037<target>" (the
-#                                     ones of Widget.qml Bar.qml Popup.qml Service.qml that
+#                                     ones of Widget.qml Bar.qml Popup.qml Service.qml Phone.qml Dock.qml that
 #                                     are there, space separated; where a linked folder
 #                                     really is, empty for a real one) and then its
 #                                     plugin.json (nothing after the line when it has none)
@@ -39,7 +39,7 @@ case "$mode" in
             [ -d "$d" ] || continue
             name=$(basename "$d")
             files=""
-            for f in Widget.qml Bar.qml Popup.qml Service.qml; do
+            for f in Widget.qml Bar.qml Popup.qml Service.qml Phone.qml Dock.qml $(cd "$d" 2>/dev/null && ls Widget-*.qml 2>/dev/null); do
                 [ -f "$d/$f" ] && files="${files:+$files }$f"
             done
             # Where the folder really is: a link's target (an installed repository, or a folder

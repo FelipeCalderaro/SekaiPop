@@ -326,7 +326,7 @@ class Wiring(unittest.TestCase):
         sh = read(os.path.join(THEMING, "app-theme.sh"))
         self.assertRegex(sh, r'if \[ "\$\{2-\}" = spotify \]; then')
         self.assertIn('python3 -B "$here/spotify-theme.py" "$cmd" "$@"', sh)
-        self.assertRegex(sh, r"for t in [^;]*\bspotify\b; do")
+        self.assertRegex(sh, r"for t in [^;]*\bspotify\b[^;]*; do")
         out = subprocess.run(["sh", os.path.join(THEMING, "app-theme.sh"), "status"], capture_output=True,
                              text=True, timeout=60, env=dict(os.environ, SEKAIPOP_SPICETIFY="",
                                                              PATH="/usr/bin:/bin")).stdout

@@ -14,6 +14,7 @@
 #   --then-at MS             when --then runs instead (ms after start: to catch an animation mid-way)
 #   --late 'js'              JavaScript run 1 s before the screenshot (to log what happened: console.log)
 #   --settings '{"k": v}'    settings.json for the scratch HOME (system-theme sync is off anyway)
+#   --plugin DIR             link a plugin folder into the scratch HOME's plugins (repeatable)
 #   --my-theme               use your theme (copies only ~/.local/state/sekaipop/{theme,custom-palette,dark,darker})
 #   --hover X,Y              put the pointer there before the screenshot
 #   --type TEXT              type TEXT (wtype) before the screenshot
@@ -26,7 +27,7 @@
 set -u
 [ $# -ge 2 ] || { sed -n '2,28p' "$0"; exit 2; }
 MODULE="$1"; COMP="$2"; shift 2
-PROPS=""; SETUP=""; THEN=""; THENAT=5000; LATE=""; SETTINGS="{}"; MYTHEME=0; HOVER=""; TYPE=""; WAIT=6; OUT=""; WINDOW=0
+PLUGINS=""; PROPS=""; SETUP=""; THEN=""; THENAT=5000; LATE=""; SETTINGS="{}"; MYTHEME=0; HOVER=""; TYPE=""; WAIT=6; OUT=""; WINDOW=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --props) PROPS="$2"; shift ;;
@@ -35,6 +36,7 @@ while [ $# -gt 0 ]; do
         --then-at) THENAT="$2"; shift ;;
         --late) LATE="$2"; shift ;;
         --settings) SETTINGS="$2"; shift ;;
+        --plugin) PLUGINS="$PLUGINS $(cd "$2" && pwd)"; shift ;;
         --my-theme) MYTHEME=1 ;;
         --hover) HOVER="$2"; shift ;;
         --type) TYPE="$2"; shift ;;
@@ -57,6 +59,7 @@ cp -a "$here" "$S/shell" && rm -rf "$S/shell/tests" "$S/shell/.git"
 H="$S/home"; mkdir -p "$H/.config/sekaipop" "$H/.local/state/sekaipop" "$H/.cache" "$H/.local/share"
 python3 -c 'import json,sys; d=json.loads(sys.argv[1]); d.setdefault("systemTheme.sync", False); d.setdefault("appTheme.hyprland", False); json.dump(d, open(sys.argv[2], "w"))' \
     "$SETTINGS" "$H/.config/sekaipop/settings.json" || exit 2
+for p in $PLUGINS; do mkdir -p "$H/.config/sekaipop/plugins" && ln -s "$p" "$H/.config/sekaipop/plugins/$(basename "$p")"; done
 if [ "$MYTHEME" = 1 ]; then
     for f in theme custom-palette dark darker; do
         [ -f "$HOME/.local/state/sekaipop/$f" ] && cp "$HOME/.local/state/sekaipop/$f" "$H/.local/state/sekaipop/"
@@ -105,7 +108,7 @@ fi
 [ -n "$TYPE" ] && { wtype "$TYPE"; sleep 1; }
 grim "$OUT" && echo "screenshot: $OUT"
 
-errs=$(grep -E "ERROR|caused by|is not a type|Cannot assign to non-existent|TypeError|ReferenceError|Cannot override FINAL" "$S/qs.log")
+errs=$(grep -E "ERROR|caused by|is not a type|Expected token|did not load|Cannot assign to non-existent|TypeError|ReferenceError|Cannot override FINAL" "$S/qs.log")
 if [ -n "$errs" ]; then
     echo "$errs" | head -20
     echo "QML errors (whole log: $S/qs.log)" >&2

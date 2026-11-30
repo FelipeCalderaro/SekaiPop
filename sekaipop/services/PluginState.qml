@@ -45,6 +45,10 @@ QtObject {
     property real posScale: 0
     property string screenName: ""
     property var settings: PM.mergeSettings(root.plugin.settings, null)
+    // One of a plugin's other widgets (`widgets`, PM.children): its parent's state, whose service and settings it
+    // shares; its own place on the desktop. The file it draws: `widgetFile` (Widget.qml for every other plugin).
+    readonly property var parentState: root.plugin.parentId ? PluginService.states[root.plugin.parentId] ?? null : null
+    readonly property string widgetFile: root.plugin.widgetFile || "Widget.qml"
     property var secrets: ({})
     // { name: "env" | "file" | "" }: where each secret was found; "" = not found.
     property var secretSources: ({})
@@ -84,6 +88,8 @@ QtObject {
     property var claims: ({})
 
     function want(key, on) {
+        if (root.parentState)   // the parent's service runs while any of its widgets shows
+            root.parentState.want(key.replace(":", ":" + root.pluginId + "/"), on)   // keeps its kind first
         if (!!root.claims[key] === !!on)
             return
         const c = Object.assign({}, root.claims)
@@ -96,7 +102,7 @@ QtObject {
 
     readonly property var wanted: {
         const out = []
-        for (const kind of ["widget", "bar", "popup"]) {
+        for (const kind of ["widget", "bar", "popup", "phone", "dock"]) {
             if (Object.keys(root.claims).some(k => k.indexOf(kind + ":") === 0))
                 out.push(kind)
         }
@@ -104,8 +110,29 @@ QtObject {
     }
     readonly property bool working: root.wanted.length > 0
 
+    // ===== the phone and the actions (plugin.json `phone`, `actions`) =====
+    // The plugin's app on the shell's phone (PluginPhones.qml shows it on the focused monitor).
+    property bool phoneOpen: false
+
+    function setPhoneOpen(on) {
+        root.phoneOpen = !!on && !!root.plugin.phone
+    }
+
+    // A keybind (KeybindService, `ipc call plugins action|actionup`): Service.qml's action(name, down).
+    // false when the plugin has no such action or no service to run it.
+    function runAction(name, down) {
+        if (!root.plugin.actions || !(name in root.plugin.actions))
+            return false
+        if (!root.service || typeof root.service.action !== "function")
+            return false
+        root.service.action(name, down)
+        return true
+    }
+
     // false when the plugin does not declare `key` or the value is not of its type.
     function setSetting(key, value) {
+        if (root.parentState)
+            return root.parentState.setSetting(key, value)
         if (!(key in root.plugin.settings))
             return false
         const v = PM.coerce(root.plugin.settings[key], value)
@@ -330,6 +357,12 @@ QtObject {
         function setSetting(key, value) {
             return root.setSetting(key, value)
         }
+
+        // The plugin's app on the shell's phone (plugin.json `phone`): open, close, and whether it is.
+        readonly property bool phoneOpen: root.phoneOpen
+        function openPhone(on) {
+            root.setPhoneOpen(on === undefined ? true : on)
+        }
     }
 
     // null when the plugin has no Service.qml, or it did not load (the error is logged).
@@ -361,8 +394,18 @@ QtObject {
             console.warn("PluginState: " + root.pluginId + "/Service.qml could not be made (does it declare `required property var host`?)")
     }
 
+    // A child widget: the parent's service and settings, followed as they change.
+    property Binding parentService: Binding {
+        when: !!root.parentState
+        target: root; property: "service"; value: root.parentState ? root.parentState.service : null
+    }
+    property Binding parentSettings: Binding {
+        when: !!root.parentState
+        target: root; property: "settings"; value: root.parentState ? root.parentState.settings : ({})
+    }
+
     Component.onDestruction: {
-        if (root.service)
+        if (root.service && !root.parentState)
             root.service.destroy()
     }
 }

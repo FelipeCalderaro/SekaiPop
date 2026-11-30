@@ -74,6 +74,9 @@ Singleton {
     property var skipped: []
     // { pluginId: PluginState }, filled as the states are made.
     property var states: ({})
+    // Plugins' keybind actions are bound by KeybindService (their default keys in custom/keybinds.lua); reading it
+    // makes it, so they are bound without the keybinds panel ever being opened.
+    readonly property bool keysBound: Object.keys(root.states).length > 0 && KeybindService.pluginRev > 0
 
     // The plugin ids shell.qml builds desktop windows for (the ones with a Widget.qml). A new
     // array only when a plugin comes or goes, so a rescan that finds the same plugins does
@@ -136,6 +139,13 @@ Singleton {
     }
 
     // The PluginState for "plugin:<id>" or "<id>", or null.
+    // Every plugin app on the phone put away (another of the shell's phones came up, or the focus moved).
+    function closePhones() {
+        for (const id in root.states)
+            if (root.states[id] && root.states[id].phoneOpen)
+                root.states[id].setPhoneOpen(false)
+    }
+
     function stateFor(id) {
         if (typeof id !== "string")
             return null
@@ -211,7 +221,13 @@ Singleton {
     }
 
     function take(result) {
-        const next = result.plugins.map(p => ({ plugin: p, dir: root.pluginsDir + "/" + p.id }))
+        const next = []
+        for (const p of result.plugins) {
+            const dir = root.pluginsDir + "/" + p.id
+            next.push({ plugin: p, dir: dir })
+            for (const c of PM.children(p, dir))   // its other desktop widgets (`widgets`), each one more widget
+                next.push(c)
+        }
         const nextIds = next.filter(f => f.plugin.files.widget).map(f => f.plugin.id)
         // A plugin whose manifest changed gets a new state (its settings may be different);
         // one that did not keeps the one it has, and its window.
@@ -346,6 +362,27 @@ Singleton {
             const on = value === "toggle" ? !st.barShown : (value === "on" || value === "true" || value === "1")
             st.setBarShown(on)
             return id + " on the bar: " + (on ? "on" : "off")
+        }
+
+        // A plugin's app on the shell's phone (plugin.json `phone`): on | off | toggle.
+        function phone(id: string, value: string): string {
+            const st = root.stateFor(id)
+            if (!st)
+                return "no plugin " + id
+            if (!st.plugin.phone)
+                return id + " has no phone app"
+            st.setPhoneOpen(value === "toggle" ? !st.phoneOpen : (value === "on" || value === "true" || value === "1"))
+            return id + " phone: " + (st.phoneOpen ? "open" : "closed")
+        }
+
+        // A plugin's keybind action (plugin.json `actions`): key down, and key up for a `release` one.
+        function action(id: string, name: string): string {
+            const st = root.stateFor(id)
+            return !st ? "no plugin " + id : st.runAction(name, true) ? "ok" : id + " can't run " + name
+        }
+        function actionup(id: string, name: string): string {
+            const st = root.stateFor(id)
+            return !st ? "no plugin " + id : st.runAction(name, false) ? "ok" : id + " can't run " + name
         }
 
         // For a keybind: the same as a left click on its entry, on the focused monitor's bar.

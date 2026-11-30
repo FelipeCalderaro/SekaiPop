@@ -6,7 +6,7 @@ import qs.modules.common
 
 // The shell's colours on other apps: terminals (kitty, foot), VS Code, the
 // launcher (fuzzel and rofi), the fish prompt, Hyprland's own window borders and Spotify
-// (a Spicetify theme; Discord has its own theme, ThemeService's discord part). Each has its own switch (Settings -> Desktop ->
+// (a Spicetify theme), Zen Browser (userChrome.css; Discord has its own theme, ThemeService's discord part). Each has its own switch (Settings -> Desktop ->
 // App colours) and its own Revert, which takes everything it added away again.
 // The work is scripts/theming/app-theme.sh (its header lists exactly what is written
 // where); this file turns the active theme into the colours it needs and keeps
@@ -21,8 +21,8 @@ import qs.modules.common
 // part): those are written for every toolkit app; this is for apps that have
 // their own colour settings.
 //
-//   qs -c sekaipop ipc call apptheme apply kitty|foot|vscode|fish|prompt|launcher|hyprland|spotify|all
-//   qs -c sekaipop ipc call apptheme revert kitty|foot|vscode|fish|prompt|launcher|hyprland|spotify|all
+//   qs -c sekaipop ipc call apptheme apply kitty|foot|vscode|fish|prompt|launcher|hyprland|spotify|zen|all
+//   qs -c sekaipop ipc call apptheme revert kitty|foot|vscode|fish|prompt|launcher|hyprland|spotify|zen|all
 //   qs -c sekaipop ipc call apptheme status
 Singleton {
     id: root
@@ -62,7 +62,9 @@ Singleton {
         { id: "hyprland", label: "Window borders", icon: "border_style", scripts: ["hyprland"],
           note: "Hyprland's active and inactive borders · live" },
         { id: "spotify", label: "Spotify", icon: "music_note", scripts: ["spotify"],
-          note: "Through Spicetify · never restarts it: Ctrl+Shift+R in Spotify shows new colours" }
+          note: "Through Spicetify · never restarts it: Ctrl+Shift+R in Spotify shows new colours" },
+        { id: "zen", label: "Zen Browser", icon: "language", scripts: ["zen"],
+          note: "Tabs, address bar and panels · shows after Zen restarts" }
     ]
 
     function target(id) {

@@ -373,8 +373,17 @@ PanelWindow {
         clipboard: { label: "Clipboard", icon: "content_paste" },
         shelf: { label: "Shelf", icon: "inventory_2" },
         timer: { label: "Timer", icon: "timer" },
-        layouts: { label: "Layouts", icon: "dashboard" }
+        layouts: { label: "Layouts", icon: "dashboard" },
+        harmony: { label: "Harmony", icon: "palette" }
     })
+    // A built-in tool's name and icon, or a plugin's (`plugin:<id>`, plugin.json `dock`).
+    function toolMetaFor(id) {
+        if (id.startsWith("plugin:")) {
+            const st = PluginService.states[id.slice(7)]
+            return st && st.plugin.dock ? st.plugin.dock : { label: id.slice(7), icon: "extension" }
+        }
+        return dockWindow.toolMeta[id] ?? { label: id, icon: "build" }
+    }
 
     // Pinned items, in the order they are saved (which is the order they stand in).
     // Only what stays the same lives here; whether the app is running, how many
@@ -389,7 +398,7 @@ PanelWindow {
         if (k === "sep")
             return { kind: "sep", key: "sep" + i, pinned: true, pinIndex: i }
         if (k === "tool") {
-            const m = dockWindow.toolMeta[item.id] ?? { label: item.id, icon: "build" }
+            const m = dockWindow.toolMetaFor(item.id)
             return { kind: "tool", key: "tool" + item.id, pinned: true, pinIndex: i,
                      tool: item.id, class: "", iconName: "", displayName: m.label }
         }
@@ -943,8 +952,11 @@ PanelWindow {
     property real menuAnchorX: 0
     property real menuAnchorY: 0
 
-    // The tool card that is open ("clipboard" | "shelf" | "timer" | "files" | "layouts" | "").
+    // The tool card that is open ("clipboard" | "shelf" | "timer" | "files" | "layouts" | "harmony" | "").
     property string toolOpen: ""
+    // The plugin tool last opened: its card keeps it while it closes (DockPluginCard).
+    property string lastPluginTool: ""
+    onToolOpenChanged: if (dockWindow.toolOpen.startsWith("plugin:")) dockWindow.lastPluginTool = dockWindow.toolOpen.slice(7)
     property real toolAnchorX: 0
     property real toolAnchorY: 0
 
@@ -1252,11 +1264,16 @@ PanelWindow {
 
     // `ipc call dock files`: the Files stack, from a keybind. False when this dock has no Files key.
     function toggleFiles() {
-        const idx = dockWindow.rowItems.findIndex(r => r.kind === "tool" && r.tool === "files")
+        return dockWindow.toggleToolCard("files")
+    }
+
+    // Any tool's card by its id (`ipc call dock card <id>`): false when that tool isn't on this dock.
+    function toggleToolCard(id) {
+        const idx = dockWindow.rowItems.findIndex(r => r.kind === "tool" && r.tool === id)
         if (idx < 0)
             return false
         dockWindow.peek()
-        dockWindow.toggleTool(idx, "files")
+        dockWindow.toggleTool(idx, id)
         return true
     }
 
@@ -1264,7 +1281,7 @@ PanelWindow {
         const r = dockWindow.rowItems[idx]
         if (!r)
             return
-        if (r.kind === "tool" && (r.tool === "clipboard" || r.tool === "shelf" || r.tool === "timer" || r.tool === "layouts"
+        if (r.kind === "tool" && (r.tool === "clipboard" || r.tool === "shelf" || r.tool === "timer" || r.tool === "layouts" || r.tool === "harmony" || r.tool.startsWith("plugin:")
                                   || (r.tool === "files" && FilesStackService.stackOn))) {
             dockWindow.toggleTool(idx, r.tool)
             return
@@ -1470,7 +1487,8 @@ PanelWindow {
     // layer makes Hyprland clear the focus grab below, which closed the card the moment it opened.
     // With the grab on, OnDemand gets the typing even while a window had the focus.
     WlrLayershell.keyboardFocus: (dockWindow.folderOpen || dockWindow.toolOpen === "files"
-        || dockWindow.toolOpen === "clipboard" || dockWindow.toolOpen === "layouts"
+        || dockWindow.toolOpen === "clipboard" || dockWindow.toolOpen === "layouts" || dockWindow.toolOpen === "harmony"
+        || dockWindow.toolOpen.startsWith("plugin:")
         || (dockWindow.toolOpen === "timer" && timerCard.tab === "timer"))
         ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
@@ -1698,7 +1716,9 @@ PanelWindow {
             : (filesCard.visible ? filesCard
             : (timerCard.visible ? timerCard
             : (layoutsCard.visible ? layoutsCard
-            : (mediaCard.visible ? mediaCard : null)))))))
+            : (harmonyCard.visible ? harmonyCard
+            : (pluginCard.visible ? pluginCard
+            : (mediaCard.visible ? mediaCard : null)))))))))
         readonly property bool none: card === null || dockWindow.editing
         x: none ? 0 : Math.max(0, Math.floor(card.maskX * dockWindow.uiScale))
         y: none ? 0 : Math.max(0, Math.floor(card.maskY * dockWindow.uiScale))
@@ -2212,6 +2232,35 @@ PanelWindow {
                     anchorY: dockWindow.toolAnchorY
                     clearance: dockWindow.magLift
                     open: dockWindow.toolOpen === "layouts"
+                    onCloseRequested: dockWindow.toolOpen = ""
+                }
+
+                DockHarmonyCard {
+                    id: harmonyCard
+                    position: dockWindow.position
+                    dockPill: dockPill
+                    anchorX: dockWindow.toolAnchorX
+                    anchorY: dockWindow.toolAnchorY
+                    clearance: dockWindow.magLift
+                    open: dockWindow.toolOpen === "harmony"
+                    onCloseRequested: dockWindow.toolOpen = ""
+                    // Pick closed it for hyprpicker: back with the colour picked (same place).
+                    Connections {
+                        target: HarmonyService
+                        function onPicked() { if (dockWindow.toolOpen === "") dockWindow.toolOpen = "harmony" }
+                    }
+                }
+
+                // A plugin's tool (plugin.json `dock`): one card, the plugin whose key was pressed.
+                DockPluginCard {
+                    id: pluginCard
+                    position: dockWindow.position
+                    dockPill: dockPill
+                    anchorX: dockWindow.toolAnchorX
+                    anchorY: dockWindow.toolAnchorY
+                    clearance: dockWindow.magLift
+                    pluginId: dockWindow.lastPluginTool
+                    open: dockWindow.toolOpen.startsWith("plugin:")
                     onCloseRequested: dockWindow.toolOpen = ""
                 }
 
@@ -2870,7 +2919,7 @@ PanelWindow {
                     MaterialIcon {
                         visible: !toolPill.timing
                         anchors.centerIn: parent
-                        name: (dockWindow.toolMeta[toolPill.tool] ?? { icon: "build" }).icon
+                        name: dockWindow.toolMetaFor(toolPill.tool).icon
                         color: dockWindow.capKeys ? mt.capInk : mt.ink
                         size: Math.max(16, dockWindow.iconSize * 0.57)
                         // Always outline: hover / open / drop is shown by the lit ring

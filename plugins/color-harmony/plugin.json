@@ -1,0 +1,67 @@
+{
+    "id": "color-harmony",
+    "name": "Color Harmony",
+    "version": "1.0.0",
+    "api": 1,
+    "description": "One colour, picked off the screen or typed, and the colours that go with it by colour theory: complementary, analogous, triadic, split complementary, square, monochrome. Click a colour to copy its HEX.",
+    "icon": "palette",
+    "frame": false,
+    "presetSettings": [
+        "base",
+        "scheme"
+    ],
+    "settings": {
+        "base": "#39c5bb",
+        "scheme": "triadic",
+        "width": 300
+    },
+    "settingsInfo": {
+        "base": {
+            "label": "Colour",
+            "description": "The HEX the harmony is built around (Pick on the widget sets it from the screen; right-click a colour to build on it).",
+            "group": "Colour"
+        },
+        "scheme": {
+            "label": "Harmony",
+            "choices": [
+                {
+                    "value": "complementary",
+                    "label": "Complementary"
+                },
+                {
+                    "value": "analogous",
+                    "label": "Analogous"
+                },
+                {
+                    "value": "triadic",
+                    "label": "Triadic"
+                },
+                {
+                    "value": "split",
+                    "label": "Split complementary"
+                },
+                {
+                    "value": "square",
+                    "label": "Square"
+                },
+                {
+                    "value": "mono",
+                    "label": "Monochrome"
+                }
+            ],
+            "group": "Colour"
+        },
+        "width": {
+            "label": "Width",
+            "min": 220,
+            "max": 520,
+            "step": 10,
+            "unit": "px",
+            "group": "Look"
+        }
+    },
+    "groups": [
+        "Colour",
+        "Look"
+    ]
+}

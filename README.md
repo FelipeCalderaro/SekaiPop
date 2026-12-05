@@ -12,7 +12,7 @@
 
 <div align="left">
 
-> ⚠️ **Warning: this is a passion project, and it is heavily vibe-coded.**
+> ⚠️ **Warning: this is a passion project, and has a heavy use of SDD (Spec Driven Development).**
 >
 > I designed and directed SekaiPop myself: the visuals, the UI, how everything should animate and how everything should behave. Claude wrote most of the code to make that possible, so expect rough edges and bugs.
 
